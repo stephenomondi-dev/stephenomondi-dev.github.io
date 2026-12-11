@@ -150,7 +150,7 @@
             if (!lightbox || !videoFrame || !videoDialog) return;
             previousFocus = trigger;
             const cardTitle = trigger.closest('.project-card')?.querySelector('h3');
-            if (videoTitle) videoTitle.textContent = cardTitle ? cardTitle.textContent : 'Portfolio video';
+            if (videoTitle) videoTitle.textContent = cardTitle ? cardTitle.textContent : (trigger.dataset.videoTitle || 'Portfolio video');
             videoFrame.src = `https://www.youtube-nocookie.com/embed/${trigger.dataset.videoId}?autoplay=1&rel=0&modestbranding=1`;
             lightbox.hidden = false;
             document.body.classList.add('menu-open');
@@ -276,6 +276,27 @@
 
     const serviceSelect = document.querySelector('#contact-service');
     const messageField = document.querySelector('#contact-message');
+    document.addEventListener('DOMContentLoaded', () => {
+        if (serviceSelect && messageField) {
+            try {
+                const savedPrefill = sessionStorage.getItem('portfolio-service-prefill');
+                if (savedPrefill) {
+                    const prefill = JSON.parse(savedPrefill);
+                    const serviceOption = [...serviceSelect.options].find(option => option.value === prefill.service);
+                    if (serviceOption) serviceSelect.value = serviceOption.value;
+                    if (prefill.message) {
+                        const packageNote = prefill.package ? `Recommended package: ${prefill.package}.\n\n` : '';
+                        messageField.value = `${packageNote}${prefill.message}`.slice(0, 2500);
+                    }
+                    sessionStorage.removeItem('portfolio-service-prefill');
+                    const importStatus = document.querySelector('[data-form-status]');
+                    if (importStatus) importStatus.textContent = 'Your service page brief is ready to review. Add your name and email, then send it when you are ready.';
+                }
+            } catch (error) {
+                try { sessionStorage.removeItem('portfolio-service-prefill'); } catch (storageError) { /* Storage may be unavailable in private browsing. */ }
+            }
+        }
+    }, { once: true });
     document.querySelectorAll('[data-service]').forEach(link => {
         link.addEventListener('click', () => {
             if (!serviceSelect) return;
