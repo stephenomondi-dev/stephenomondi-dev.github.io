@@ -168,6 +168,7 @@
 
     const rateCacheKey = 'portfolio-kes-usd-rate';
     const rateCacheMaxAge = 24 * 60 * 60 * 1000;
+    const fallbackKesUsdRate = 1 / 130;
     const usdReferences = [...document.querySelectorAll('[data-usd-reference]')];
     const usdPrices = [...document.querySelectorAll('[data-usd-price]')];
     const kesPrices = [...document.querySelectorAll('[data-kes-price]')];
@@ -196,7 +197,13 @@
         }
     }
 
-    function renderUsdReferences(rate, cached) {
+    function renderUsdReferences(rate, source) {
+        const sourceSuffix = source === 'cached' ? ' (cached)' : source === 'approx' ? ' (approx.)' : '';
+        const sourceTitle = source === 'cached'
+            ? 'Cached exchange rate from the latest successful update.'
+            : source === 'approx'
+                ? 'Approximate reference using KES 130 per USD. It updates when a live exchange rate is available.'
+                : 'Live exchange rate.';
         const priceByElement = new Map(kesPrices.map(price => [price, Number(price.dataset.kesPrice)]));
         usdReferences.forEach(reference => {
             const priceElement = reference.parentElement.querySelector('[data-kes-price]');
@@ -206,8 +213,8 @@
                 return;
             }
             const usdAmount = usdFormatter.format(kesAmount * rate);
-            reference.textContent = `USD reference: ${usdAmount}${cached ? ' (cached)' : ''}`;
-            reference.title = cached ? 'Cached exchange rate from the latest successful update.' : 'Live exchange rate.';
+            reference.textContent = `USD reference: ${usdAmount}${sourceSuffix}`;
+            reference.title = sourceTitle;
         });
         usdPrices.forEach(price => {
             const kesAmount = Number(price.dataset.kesPrice);
@@ -215,8 +222,10 @@
                 price.textContent = 'USD unavailable';
                 return;
             }
-            price.textContent = usdFormatter.format(kesAmount * rate);
-            price.title = cached ? 'Cached exchange rate from the latest successful update.' : 'Live exchange rate.';
+            price.textContent = source === 'approx'
+                ? `Approx. ${usdFormatter.format(kesAmount * rate)}`
+                : `${usdFormatter.format(kesAmount * rate)}${source === 'cached' ? ' (cached)' : ''}`;
+            price.title = sourceTitle;
         });
     }
 
@@ -242,10 +251,11 @@
     async function updateUsdReferences() {
         const cached = readCachedRate();
         if (cached && Date.now() - cached.timestamp < rateCacheMaxAge) {
-            renderUsdReferences(cached.rate, true);
+            renderUsdReferences(cached.rate, 'cached');
             return;
         }
-        if (cached) renderUsdReferences(cached.rate, true);
+        if (cached) renderUsdReferences(cached.rate, 'cached');
+        else renderUsdReferences(fallbackKesUsdRate, 'approx');
 
         try {
             let rate;
@@ -256,19 +266,9 @@
                 rate = await fetchKesUsdRate('https://api.exchangerate-api.com/v4/latest/KES');
             }
             writeCachedRate(rate);
-            renderUsdReferences(rate, false);
+            renderUsdReferences(rate, 'live');
         } catch (error) {
             console.warn('Live KES/USD conversion is unavailable.', error);
-            if (!cached) {
-                usdReferences.forEach(reference => {
-                    reference.textContent = 'USD reference unavailable';
-                    reference.title = 'The live exchange rate could not be retrieved.';
-                });
-                usdPrices.forEach(price => {
-                    price.textContent = 'USD unavailable';
-                    price.title = 'The live exchange rate could not be retrieved.';
-                });
-            }
         }
     }
 
@@ -437,7 +437,13 @@
             chatSend.setAttribute('aria-label', copy.sendMessage);
             chatClose?.setAttribute('aria-label', copy.close);
             handoffClose?.setAttribute('aria-label', copy.closeForm);
-            document.querySelector('[data-ai-chat-privacy]')?.replaceChildren(document.createTextNode(copy.privacy));
+            const privacyNotice = document.querySelector('[data-ai-chat-privacy]');
+            if (privacyNotice) {
+                const privacyLink = document.createElement('a');
+                privacyLink.href = 'privacy.html';
+                privacyLink.textContent = chatLanguage === 'sw' ? 'Maelezo ya faragha' : 'Privacy details';
+                privacyNotice.replaceChildren(document.createTextNode(`${copy.privacy} `), privacyLink, document.createTextNode('.'));
+            }
             document.querySelector('[data-ai-chat-launcher-copy]')?.replaceChildren(document.createTextNode(copy.launcher));
             document.querySelector('[data-ai-chat-title]')?.replaceChildren(document.createTextNode(copy.title));
             if (handoffWhatsAppLink) handoffWhatsAppLink.textContent = copy.whatsappDraft;

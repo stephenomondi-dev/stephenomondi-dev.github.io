@@ -190,7 +190,7 @@ export default {
                     messages: [{
                         role: 'system',
                         content: SYSTEM_PROMPT + (handoffSent
-                            ? '\n\nHANDOFF STATE: The visitor has already submitted a follow up request successfully. If they say thanks or refer to being connected, acknowledge them warmly and confirm Stephen received their request. Do not offer or prepare another handoff unless they explicitly ask to send a separate new request.'
+                            ? '\n\nHANDOFF STATE: The visitor has already submitted a follow up request successfully. If they say thanks or refer to being connected, acknowledge them warmly and confirm Stephen received their request without showing another form. If they again directly ask to speak with Stephen or ask to connect them, treat that as a new explicit request and offer the consent form again.'
                             : '\n\nHANDOFF STATE: No follow up request has been submitted in this chat. Offering a handoff only prepares the review and consent form. Never say Stephen was contacted or the client was connected unless the form is submitted successfully.')
                     }, ...messages],
                     temperature: 0.25,
@@ -241,7 +241,7 @@ export default {
             }, 200, origin, allowed);
         }
 
-        const offerHandoff = !handoffSent && assistantData.offer_handoff === true;
+        const offerHandoff = assistantData.offer_handoff === true;
         const sections = ['work', 'case_study', 'services', 'pricing', 'about', 'contact'];
         const filters = ['seo', 'web', 'motion', 'vfx', 'editing', 'graphics', 'archived', 'all'];
         const navigateTo = sections.includes(assistantData.navigate_to) ? assistantData.navigate_to : '';

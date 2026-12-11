@@ -3,6 +3,5 @@ main = "index.js"
 compatibility_date = "2026-12-10"
 
 [vars]
-# Set this to the exact HTTPS origin of the new static portfolio before deploying.
-# Add no path. Separate multiple origins with commas.
-ALLOWED_ORIGINS = ""
+# Exact site origins only. Do not include a path or trailing slash.
+ALLOWED_ORIGINS = "https://stephenomondi-dev.github.io"
