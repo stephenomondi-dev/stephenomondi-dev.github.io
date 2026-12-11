@@ -126,6 +126,12 @@
 .graphic-collection-info strong { display: block; color: var(--ink); font-size: 14px; }
 .graphic-collection-info small { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; }
 .graphic-collection-info button { flex: 0 0 auto; padding: 9px 11px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--green); font-size: 11px; font-weight: 800; cursor: pointer; }
+.graphic-case-note { margin: 0 16px 16px; padding-top: 12px; border-top: 1px solid #e8ebe6; }
+.graphic-case-note summary { color: var(--green); font-size: 11px; font-weight: 800; cursor: pointer; }
+.graphic-case-note dl { display: grid; gap: 10px; margin: 12px 0 0; }
+.graphic-case-note dl > div { display: grid; grid-template-columns: 82px minmax(0, 1fr); gap: 8px; }
+.graphic-case-note dt { color: #46544b; font-size: 10px; font-weight: 850; }
+.graphic-case-note dd { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.55; }
 .graphic-collection-items[hidden] { display: none; }
 .graphic-collection-items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; padding: 0 15px 15px; }
 .graphic-collection-items button { overflow: hidden; padding: 7px; border: 1px solid var(--line); border-radius: 12px; background: #f5f6f3; text-align: left; cursor: zoom-in; }
@@ -277,4 +283,5 @@
     .service-tabs { max-width: 100%; }
     .client-tool-card, .compass-result, .creative-preview { overflow-wrap: anywhere; }
     .roi-control input[type="range"] { min-width: 0; }
+    .graphic-case-note dl > div { grid-template-columns: 72px minmax(0, 1fr); }
 }
