@@ -6,14 +6,37 @@
     const header = document.querySelector('[data-header]');
     const year = document.querySelector('[data-year]');
     const scrollTopButton = document.querySelector('[data-scroll-top]');
+    const serviceMenus = [...document.querySelectorAll('[data-services-menu]')];
+    const desktopNavigation = window.matchMedia('(min-width: 761px)');
+    let keyboardNavigation = false;
 
     if (year) year.textContent = String(new Date().getFullYear());
 
+    function closeServiceMenu(menu, restoreFocus = false) {
+        const trigger = menu.querySelector('[data-services-trigger]');
+        const panel = menu.querySelector('[data-services-dropdown]');
+        menu.classList.remove('is-open');
+        if (trigger) trigger.setAttribute('aria-expanded', 'false');
+        if (panel) panel.hidden = true;
+        if (restoreFocus && trigger) trigger.focus();
+    }
+
+    function openServiceMenu(menu) {
+        const trigger = menu.querySelector('[data-services-trigger]');
+        const panel = menu.querySelector('[data-services-dropdown]');
+        if (!trigger || !panel) return;
+        menu.classList.add('is-open');
+        trigger.setAttribute('aria-expanded', 'true');
+        panel.hidden = false;
+    }
+
     function closeMenu() {
-        if (!menuToggle || !nav) return;
-        menuToggle.setAttribute('aria-expanded', 'false');
-        nav.classList.remove('is-open');
-        document.body.classList.remove('menu-open');
+        if (menuToggle && nav) {
+            menuToggle.setAttribute('aria-expanded', 'false');
+            nav.classList.remove('is-open');
+            document.body.classList.remove('menu-open');
+        }
+        serviceMenus.forEach(menu => closeServiceMenu(menu));
     }
 
     if (menuToggle && nav) {
@@ -28,6 +51,38 @@
             if (window.innerWidth > 760) closeMenu();
         });
     }
+
+    serviceMenus.forEach(menu => {
+        const trigger = menu.querySelector('[data-services-trigger]');
+        const panel = menu.querySelector('[data-services-dropdown]');
+        if (!trigger || !panel) return;
+
+        trigger.addEventListener('click', () => {
+            if (trigger.getAttribute('aria-expanded') === 'true') closeServiceMenu(menu);
+            else openServiceMenu(menu);
+        });
+        menu.addEventListener('pointerenter', () => { if (desktopNavigation.matches) openServiceMenu(menu); });
+        menu.addEventListener('pointerleave', () => {
+            if (desktopNavigation.matches && !menu.contains(document.activeElement)) closeServiceMenu(menu);
+        });
+        menu.addEventListener('focusin', () => { if (keyboardNavigation) openServiceMenu(menu); });
+        menu.addEventListener('focusout', () => window.setTimeout(() => {
+            if (!menu.contains(document.activeElement)) closeServiceMenu(menu);
+        }, 0));
+        panel.querySelectorAll('a').forEach(link => link.addEventListener('click', () => closeServiceMenu(menu)));
+    });
+
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Tab' || event.key.startsWith('Arrow')) keyboardNavigation = true;
+        if (event.key === 'Escape') {
+            const openMenu = serviceMenus.find(menu => menu.classList.contains('is-open'));
+            if (openMenu) { keyboardNavigation = false; closeServiceMenu(openMenu, true); }
+        }
+    });
+    document.addEventListener('pointerdown', event => {
+        keyboardNavigation = false;
+        serviceMenus.forEach(menu => { if (!menu.contains(event.target)) closeServiceMenu(menu); });
+    });
 
     function updateHeader() {
         if (header) header.classList.toggle('is-scrolled', window.scrollY > 12);
