@@ -435,6 +435,7 @@
             chatPanel.lang = chatLanguage;
             chatInput.placeholder = copy.placeholder;
             chatSend.setAttribute('aria-label', copy.sendMessage);
+            chatLauncher.setAttribute('aria-label', copy.launcher);
             chatClose?.setAttribute('aria-label', copy.close);
             handoffClose?.setAttribute('aria-label', copy.closeForm);
             const privacyNotice = document.querySelector('[data-ai-chat-privacy]');
