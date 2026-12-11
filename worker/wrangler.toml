@@ -1,0 +1,8 @@
+name = "stephen-portfolio-assistant"
+main = "index.js"
+compatibility_date = "2026-12-10"
+
+[vars]
+# Set this to the exact HTTPS origin of the new static portfolio before deploying.
+# Add no path. Separate multiple origins with commas.
+ALLOWED_ORIGINS = ""

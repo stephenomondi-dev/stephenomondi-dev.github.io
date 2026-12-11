@@ -1,0 +1,1023 @@
+(function () {
+    'use strict';
+
+    const menuToggle = document.querySelector('[data-menu-toggle]');
+    const nav = document.querySelector('[data-nav]');
+    const header = document.querySelector('[data-header]');
+    const year = document.querySelector('[data-year]');
+    const scrollTopButton = document.querySelector('[data-scroll-top]');
+
+    if (year) year.textContent = String(new Date().getFullYear());
+
+    function closeMenu() {
+        if (!menuToggle || !nav) return;
+        menuToggle.setAttribute('aria-expanded', 'false');
+        nav.classList.remove('is-open');
+        document.body.classList.remove('menu-open');
+    }
+
+    if (menuToggle && nav) {
+        menuToggle.addEventListener('click', () => {
+            const open = menuToggle.getAttribute('aria-expanded') === 'true';
+            menuToggle.setAttribute('aria-expanded', String(!open));
+            nav.classList.toggle('is-open', !open);
+            document.body.classList.toggle('menu-open', !open);
+        });
+        nav.querySelectorAll('a').forEach(link => link.addEventListener('click', closeMenu));
+        window.addEventListener('resize', () => {
+            if (window.innerWidth > 760) closeMenu();
+        });
+    }
+
+    function updateHeader() {
+        if (header) header.classList.toggle('is-scrolled', window.scrollY > 12);
+        if (scrollTopButton) scrollTopButton.hidden = window.scrollY < 480;
+    }
+    updateHeader();
+    window.addEventListener('scroll', updateHeader, { passive: true });
+
+    if (scrollTopButton) {
+        scrollTopButton.addEventListener('click', () => {
+            const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+        });
+    }
+
+    const filterButtons = [...document.querySelectorAll('[data-filter]')];
+    const projects = [...document.querySelectorAll('[data-category]')];
+    const workMoreWrap = document.querySelector('[data-work-more-wrap]');
+    const workMoreButton = document.querySelector('[data-work-more]');
+    const workMoreLabel = document.querySelector('[data-work-more-label]');
+    const initialProjectCount = 9;
+    let activeCategory = 'all';
+    let showAllProjects = false;
+
+    function renderProjects() {
+        const matchingProjects = projects.filter(project =>
+            activeCategory === 'all' || project.dataset.category === activeCategory
+        );
+        const defaultProjects = activeCategory === 'all'
+            ? matchingProjects.filter(project => project.dataset.featured === 'true')
+            : matchingProjects.slice(0, initialProjectCount);
+        const visibleProjects = showAllProjects ? matchingProjects : defaultProjects;
+        const visibleSet = new Set(visibleProjects);
+
+        projects.forEach(project => {
+            project.hidden = !visibleSet.has(project);
+        });
+
+        if (workMoreWrap && workMoreButton && workMoreLabel) {
+            const hasMore = matchingProjects.length > visibleProjects.length;
+            workMoreWrap.hidden = !hasMore;
+            workMoreButton.setAttribute('aria-expanded', String(showAllProjects));
+            workMoreLabel.textContent = showAllProjects
+                ? 'View less'
+                : `View all ${matchingProjects.length} projects`;
+        }
+    }
+
+    filterButtons.forEach(button => {
+        button.addEventListener('click', () => {
+            activeCategory = button.dataset.filter;
+            showAllProjects = false;
+            filterButtons.forEach(item => {
+                const active = item === button;
+                item.classList.toggle('is-active', active);
+                item.setAttribute('aria-pressed', String(active));
+            });
+            renderProjects();
+        });
+    });
+
+    if (workMoreButton) {
+        workMoreButton.addEventListener('click', () => {
+            showAllProjects = !showAllProjects;
+            renderProjects();
+        });
+    }
+
+    document.querySelectorAll('[data-work-filter]').forEach(link => {
+        link.addEventListener('click', () => {
+            const matchingFilter = filterButtons.find(button => button.dataset.filter === link.dataset.workFilter);
+            if (matchingFilter) matchingFilter.click();
+        });
+    });
+
+    renderProjects();
+
+    const priceFilterButtons = [...document.querySelectorAll('[data-price-filter]')];
+    const packageCards = [...document.querySelectorAll('[data-package-grid] [data-price-category]')];
+    const priceFilterCount = document.querySelector('[data-price-filter-count]');
+    function renderPricePackages(category = 'all') {
+        const visiblePackages = packageCards.filter(card => category === 'all' || card.dataset.priceCategory === category);
+        packageCards.forEach(card => { card.hidden = !visiblePackages.includes(card); });
+        if (priceFilterCount) {
+            priceFilterCount.textContent = category === 'all'
+                ? `Showing all ${visiblePackages.length} packages`
+                : `Showing ${visiblePackages.length} ${visiblePackages.length === 1 ? 'package' : 'packages'}`;
+        }
+    }
+
+    priceFilterButtons.forEach(button => {
+        button.addEventListener('click', () => {
+            const category = button.dataset.priceFilter || 'all';
+            priceFilterButtons.forEach(item => {
+                const active = item === button;
+                item.classList.toggle('is-active', active);
+                item.setAttribute('aria-pressed', String(active));
+            });
+            renderPricePackages(category);
+        });
+    });
+    renderPricePackages();
+
+    const lightbox = document.querySelector('[data-video-lightbox]');
+    const videoFrame = document.querySelector('[data-video-frame]');
+    const videoDialog = lightbox && lightbox.querySelector('.video-lightbox-dialog');
+    const videoTitle = document.querySelector('#video-lightbox-title');
+    let previousFocus = null;
+
+    function closeVideo() {
+        if (!lightbox || !videoFrame) return;
+        lightbox.hidden = true;
+        videoFrame.removeAttribute('src');
+        document.body.classList.remove('menu-open');
+        if (previousFocus && typeof previousFocus.focus === 'function') previousFocus.focus();
+    }
+
+    document.querySelectorAll('[data-video-open]').forEach(trigger => {
+        trigger.addEventListener('click', () => {
+            if (!lightbox || !videoFrame || !videoDialog) return;
+            previousFocus = trigger;
+            const cardTitle = trigger.closest('.project-card')?.querySelector('h3');
+            if (videoTitle) videoTitle.textContent = cardTitle ? cardTitle.textContent : 'Portfolio video';
+            videoFrame.src = `https://www.youtube-nocookie.com/embed/${trigger.dataset.videoId}?autoplay=1&rel=0&modestbranding=1`;
+            lightbox.hidden = false;
+            document.body.classList.add('menu-open');
+            videoDialog.focus();
+        });
+    });
+
+    document.querySelectorAll('[data-video-close]').forEach(button => {
+        button.addEventListener('click', closeVideo);
+    });
+
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && lightbox && !lightbox.hidden) closeVideo();
+    });
+
+    const rateCacheKey = 'portfolio-kes-usd-rate';
+    const rateCacheMaxAge = 24 * 60 * 60 * 1000;
+    const usdReferences = [...document.querySelectorAll('[data-usd-reference]')];
+    const usdPrices = [...document.querySelectorAll('[data-usd-price]')];
+    const kesPrices = [...document.querySelectorAll('[data-kes-price]')];
+    const usdFormatter = new Intl.NumberFormat('en-US', {
+        style: 'currency',
+        currency: 'USD',
+        maximumFractionDigits: 0
+    });
+
+    function readCachedRate() {
+        try {
+            const cached = JSON.parse(localStorage.getItem(rateCacheKey));
+            if (!cached || !Number.isFinite(cached.rate) || !Number.isFinite(cached.timestamp)) return null;
+            return cached;
+        } catch (error) {
+            console.warn('The cached KES/USD rate could not be read.', error);
+            return null;
+        }
+    }
+
+    function writeCachedRate(rate) {
+        try {
+            localStorage.setItem(rateCacheKey, JSON.stringify({ rate, timestamp: Date.now() }));
+        } catch (error) {
+            console.warn('The KES/USD rate could not be cached.', error);
+        }
+    }
+
+    function renderUsdReferences(rate, cached) {
+        const priceByElement = new Map(kesPrices.map(price => [price, Number(price.dataset.kesPrice)]));
+        usdReferences.forEach(reference => {
+            const priceElement = reference.parentElement.querySelector('[data-kes-price]');
+            const kesAmount = priceByElement.get(priceElement);
+            if (!Number.isFinite(kesAmount)) {
+                reference.textContent = 'USD reference unavailable';
+                return;
+            }
+            const usdAmount = usdFormatter.format(kesAmount * rate);
+            reference.textContent = `USD reference: ${usdAmount}${cached ? ' (cached)' : ''}`;
+            reference.title = cached ? 'Cached exchange rate from the latest successful update.' : 'Live exchange rate.';
+        });
+        usdPrices.forEach(price => {
+            const kesAmount = Number(price.dataset.kesPrice);
+            if (!Number.isFinite(kesAmount)) {
+                price.textContent = 'USD unavailable';
+                return;
+            }
+            price.textContent = usdFormatter.format(kesAmount * rate);
+            price.title = cached ? 'Cached exchange rate from the latest successful update.' : 'Live exchange rate.';
+        });
+    }
+
+    async function fetchKesUsdRate(endpoint) {
+        const controller = new AbortController();
+        const timeout = window.setTimeout(() => controller.abort(), 6000);
+        try {
+            const response = await fetch(endpoint, {
+                headers: { Accept: 'application/json' },
+                signal: controller.signal,
+                cache: 'no-store'
+            });
+            if (!response.ok) throw new Error(`Currency service returned ${response.status}.`);
+            const data = await response.json();
+            const rate = Number(data.rates && data.rates.USD);
+            if (!Number.isFinite(rate) || rate <= 0) throw new Error('Currency service returned an invalid USD rate.');
+            return rate;
+        } finally {
+            window.clearTimeout(timeout);
+        }
+    }
+
+    async function updateUsdReferences() {
+        const cached = readCachedRate();
+        if (cached && Date.now() - cached.timestamp < rateCacheMaxAge) {
+            renderUsdReferences(cached.rate, true);
+            return;
+        }
+        if (cached) renderUsdReferences(cached.rate, true);
+
+        try {
+            let rate;
+            try {
+                rate = await fetchKesUsdRate('https://open.er-api.com/v6/latest/KES');
+            } catch (primaryError) {
+                console.warn('Primary currency service failed; trying the backup.', primaryError);
+                rate = await fetchKesUsdRate('https://api.exchangerate-api.com/v4/latest/KES');
+            }
+            writeCachedRate(rate);
+            renderUsdReferences(rate, false);
+        } catch (error) {
+            console.warn('Live KES/USD conversion is unavailable.', error);
+            if (!cached) {
+                usdReferences.forEach(reference => {
+                    reference.textContent = 'USD reference unavailable';
+                    reference.title = 'The live exchange rate could not be retrieved.';
+                });
+                usdPrices.forEach(price => {
+                    price.textContent = 'USD unavailable';
+                    price.title = 'The live exchange rate could not be retrieved.';
+                });
+            }
+        }
+    }
+
+    if ((usdReferences.length || usdPrices.length) && kesPrices.length) updateUsdReferences();
+
+    const serviceSelect = document.querySelector('#contact-service');
+    const messageField = document.querySelector('#contact-message');
+    document.querySelectorAll('[data-service]').forEach(link => {
+        link.addEventListener('click', () => {
+            if (!serviceSelect) return;
+            const service = link.dataset.service;
+            let category = 'Not sure yet';
+            if (service.startsWith('Express')) category = 'Express 48 hour sprint';
+            else if (service.includes('Video') || service.includes('Wedding') || service.includes('VFX')) category = 'Video editing';
+            else if (service.includes('Motion')) category = 'Motion graphics';
+            else if (service.includes('Web')) category = 'Website or web app';
+            else if (service.includes('Graphic')) category = 'Graphic design';
+            else if (service.includes('SEO')) category = 'SEO & organic growth';
+
+            const matchingOption = [...serviceSelect.options].find(option => option.value === category);
+            if (matchingOption) serviceSelect.value = category;
+            if (messageField && !messageField.value.trim()) {
+                messageField.value = `I am interested in: ${service}.`;
+            }
+        });
+    });
+
+    const form = document.querySelector('#contact-form');
+    const status = document.querySelector('[data-form-status]');
+    if (form && status) {
+        form.addEventListener('submit', async event => {
+            event.preventDefault();
+            if (form.dataset.submitting === 'true') return;
+
+            const submitButton = form.querySelector('button[type="submit"]');
+            form.dataset.submitting = 'true';
+            submitButton.disabled = true;
+            submitButton.textContent = 'Sending enquiry…';
+            status.classList.remove('is-error');
+            status.textContent = '';
+
+            try {
+                const response = await fetch(form.action, {
+                    method: 'POST',
+                    headers: { Accept: 'application/json' },
+                    body: new FormData(form)
+                });
+                const data = await response.json();
+                if (!response.ok || !data.success) {
+                    throw new Error(data.message || 'The enquiry could not be sent.');
+                }
+                status.textContent = 'Your enquiry was sent. Stephen will respond as soon as possible.';
+                form.reset();
+            } catch (error) {
+                status.classList.add('is-error');
+                status.textContent = 'The enquiry could not be sent just now. Please try again or use the WhatsApp button.';
+            } finally {
+                form.dataset.submitting = 'false';
+                submitButton.disabled = false;
+                submitButton.innerHTML = 'Send enquiry <span aria-hidden="true">→</span>';
+            }
+        });
+    }
+
+    const chatLauncher = document.querySelector('[data-ai-chat-launcher]');
+    const chatPanel = document.querySelector('[data-ai-chat-panel]');
+    const chatClose = document.querySelector('[data-ai-chat-close]');
+    const chatMessages = document.querySelector('[data-ai-chat-messages]');
+    const chatForm = document.querySelector('[data-ai-chat-form]');
+    const chatInput = document.querySelector('[data-ai-chat-input]');
+    const chatSend = document.querySelector('[data-ai-chat-send]');
+    const chatStatus = document.querySelector('[data-ai-chat-status]');
+    const chatQuickPrompts = document.querySelector('[data-ai-chat-quick]');
+    const handoffOffer = document.querySelector('[data-ai-chat-handoff]');
+    const handoffReasonText = document.querySelector('[data-ai-chat-handoff-reason]');
+    const handoffYes = document.querySelector('[data-ai-chat-handoff-yes]');
+    const handoffNo = document.querySelector('[data-ai-chat-handoff-no]');
+    const handoffWrap = document.querySelector('[data-ai-chat-handoff-form-wrap]');
+    const handoffClose = document.querySelector('[data-ai-chat-handoff-close]');
+    const handoffSummaryText = document.querySelector('[data-ai-chat-handoff-summary]');
+    const handoffSummaryInput = document.querySelector('[data-ai-chat-summary-input]');
+    const handoffNameInput = document.querySelector('[data-ai-chat-name-input]');
+    const handoffBudgetSelect = document.querySelector('[data-ai-chat-budget-input]');
+    const handoffTimelineSelect = document.querySelector('[data-ai-chat-timeline-input]');
+    const handoffForm = document.querySelector('[data-ai-chat-handoff-form]');
+    const handoffStatus = document.querySelector('[data-ai-chat-handoff-status]');
+    const handoffWhatsAppWrap = document.querySelector('[data-ai-chat-whatsapp-backup-wrap]');
+    const handoffWhatsAppLink = document.querySelector('[data-ai-chat-whatsapp-backup]');
+    const handoffWhatsAppNote = document.querySelector('[data-ai-chat-whatsapp-backup-note]');
+    const configuredChatEndpoint = document.querySelector('meta[name="portfolio-chat-endpoint"]')?.content.trim() || '';
+    const chatEndpoint = configuredChatEndpoint || 'api/chat.php';
+
+    if (chatLauncher && chatPanel && chatMessages && chatForm && chatInput && chatSend) {
+        const conversation = [];
+        let chatBusy = false;
+        let lastHandoffReason = '';
+        let lastHandoffSummary = '';
+        let lastServiceInterest = 'Not sure';
+        let handoffSent = (() => {
+            try { return sessionStorage.getItem('portfolio-assistant-handoff-sent') === 'true'; }
+            catch { return false; }
+        })();
+        let chatLanguage = 'en';
+        const clientProfile = { name: '', budget: '', timeline: '' };
+
+        const chatCopy = {
+            en: {
+                question: 'Does this summary capture what you need? Choose to share it with Stephen, or keep chatting to refine it.',
+                share: 'Yes, share this with Stephen', addDetails: 'Let me add details',
+                matchKicker: 'A thoughtful match', recommended: 'Recommended service', approach: 'Suggested approach',
+                related: 'Relevant work', package: 'Listed package', priceNote: 'Listed starter package. Final scope is confirmed after discovery.',
+                viewWork: 'Explore related work', viewPricing: 'View listed pricing', personal: 'Personal follow up', modalTitle: 'Ask Stephen to follow up',
+                modalCopy: 'Review the summary and share your contact details so Stephen can understand what you need.',
+                summaryLabel: 'Project summary for Stephen. Edit it if needed.', name: 'Name', email: 'Email',
+                whatsapp: 'WhatsApp number, optional', budget: 'Project budget in KES or USD', budgetKES: 'KES', budgetUSD: 'USD', timeline: 'Preferred timeline',
+                notDecided: 'Not decided', under25: 'Under KES 25,000', range25: 'KES 25,000 to 75,000',
+                range75: 'KES 75,000 to 150,000', above150: 'KES 150,000 or more', usdUnder200: 'Under USD 200',
+                usd200to600: 'USD 200 to 600', usd600to1200: 'USD 600 to 1,200', usdAbove1200: 'USD 1,200 or more',
+                within2: 'Within two weeks', within1: 'Within one month', within3: 'Within three months',
+                above3months: 'More than three months', flexible: 'Flexible',
+                consent: 'I agree to share my contact details and a brief summary of my project request with Stephen so he can follow up.',
+                send: 'Send referral request', sending: 'Sending request…', sent: 'Request submitted',
+                success: 'Your request was accepted for delivery. If Stephen does not respond, please contact him through the enquiry form or WhatsApp.',
+                failure: 'The request could not be sent just now. Please use the main enquiry form or WhatsApp.',
+                configuration: 'The referral form is not configured. Please use the main enquiry form.',
+                placeholder: 'Ask about services, projects, or pricing', sendMessage: 'Send message', thinking: 'Thinking…',
+                fallback: 'I could not reach the assistant just now. You can still contact Stephen through the project enquiry form below.',
+                launcher: 'Ask about my work', title: 'Portfolio assistant', close: 'Close assistant', closeForm: 'Close follow up form',
+                privacy: 'An AI service processes your messages. This page keeps a temporary chat copy during your visit. Avoid sharing passwords or payment details. If you request a referral and consent, Stephen receives your contact details and a brief summary of your project request.',
+                whatsappDraft: 'Open WhatsApp draft', whatsappDraftNote: 'Choose Stephen’s chat, review the message, and send it yourself.',
+                whatsappDraftIntro: 'Hi Stephen, I submitted a project request through your portfolio. Here is the summary you can follow up on:'
+            },
+            sw: {
+                question: 'Je, muhtasari huu unaeleza unachohitaji? Unaweza kuushiriki na Stephen au uendelee na mazungumzo ili kuuboresha.',
+                share: 'Ndiyo, mshirikishe Stephen', addDetails: 'Niongeze maelezo',
+                matchKicker: 'Pendekezo linalokufaa', recommended: 'Huduma inayopendekezwa', approach: 'Mbinu inayopendekezwa',
+                related: 'Kazi inayohusiana', package: 'Kifurushi kilichoorodheshwa', priceNote: 'Bei ya kifurushi cha kuanzia. Wigo wa kazi huthibitishwa baada ya mazungumzo.',
+                viewWork: 'Tazama kazi zinazohusiana', viewPricing: 'Tazama bei zilizoorodheshwa', personal: 'Ufuatiliaji binafsi', modalTitle: 'Omba Stephen akufuatilie',
+                modalCopy: 'Kagua muhtasari na ushiriki maelezo yako ya mawasiliano ili Stephen aelewe unachohitaji.',
+                summaryLabel: 'Muhtasari wa mradi kwa Stephen. Uhariri ukihitaji.', name: 'Jina', email: 'Barua pepe',
+                whatsapp: 'Nambari ya WhatsApp, si lazima', budget: 'Bajeti ya mradi kwa KES au USD', budgetKES: 'KES', budgetUSD: 'USD', timeline: 'Muda unaopendelea',
+                notDecided: 'Bado sijafanya uamuzi', under25: 'Chini ya KES 25,000', range25: 'KES 25,000 hadi 75,000',
+                range75: 'KES 75,000 hadi 150,000', above150: 'KES 150,000 au zaidi', usdUnder200: 'Chini ya USD 200',
+                usd200to600: 'USD 200 hadi 600', usd600to1200: 'USD 600 hadi 1,200', usdAbove1200: 'USD 1,200 au zaidi',
+                within2: 'Ndani ya wiki mbili', within1: 'Ndani ya mwezi mmoja', within3: 'Ndani ya miezi mitatu',
+                above3months: 'Zaidi ya miezi mitatu', flexible: 'Muda unaobadilika',
+                consent: 'Nakubali kushiriki maelezo yangu ya mawasiliano na muhtasari wa ombi langu la mradi na Stephen ili aweze kunifuata.',
+                send: 'Tuma ombi la ufuatiliaji', sending: 'Ombi linatumwa…', sent: 'Ombi limewasilishwa',
+                success: 'Ombi lako limepokelewa na huduma ya barua pepe. Ikiwa Stephen hatajibu, wasiliana naye kupitia fomu kuu au WhatsApp.',
+                failure: 'Ombi halikuweza kutumwa sasa. Tafadhali tumia fomu kuu ya mawasiliano au WhatsApp.',
+                configuration: 'Fomu ya ufuatiliaji haijawekwa tayari. Tafadhali tumia fomu kuu ya mawasiliano.',
+                placeholder: 'Uliza kuhusu huduma, miradi, au bei', sendMessage: 'Tuma ujumbe', thinking: 'Nafikiria…',
+                fallback: 'Siwezi kuunganishwa na msaidizi kwa sasa. Bado unaweza kuwasiliana na Stephen kupitia fomu ya maulizo ya mradi.',
+                launcher: 'Uliza kuhusu kazi yangu', title: 'Msaidizi wa portfolio', close: 'Funga msaidizi', closeForm: 'Funga fomu ya ufuatiliaji',
+                privacy: 'Ujumbe wako huchakatwa na huduma ya AI. Nakala ya mazungumzo huhifadhiwa kwa muda wakati wa ziara yako. Usishiriki manenosiri au taarifa za malipo. Ukiomba ufuatiliaji na kuridhia, Stephen atapokea maelezo yako ya mawasiliano na muhtasari wa ombi lako la mradi.',
+                whatsappDraft: 'Fungua rasimu ya WhatsApp', whatsappDraftNote: 'Chagua mazungumzo ya Stephen, kagua ujumbe, kisha utume mwenyewe.',
+                whatsappDraftIntro: 'Habari Stephen, nimewasilisha ombi la mradi kupitia portfolio yako. Huu hapa muhtasari wa ombi langu:'
+            }
+        };
+
+        function setChatLanguage(language) {
+            chatLanguage = language === 'sw' ? 'sw' : 'en';
+            const copy = chatCopy[chatLanguage];
+            chatPanel.lang = chatLanguage;
+            chatInput.placeholder = copy.placeholder;
+            chatSend.setAttribute('aria-label', copy.sendMessage);
+            chatClose?.setAttribute('aria-label', copy.close);
+            handoffClose?.setAttribute('aria-label', copy.closeForm);
+            document.querySelector('[data-ai-chat-privacy]')?.replaceChildren(document.createTextNode(copy.privacy));
+            document.querySelector('[data-ai-chat-launcher-copy]')?.replaceChildren(document.createTextNode(copy.launcher));
+            document.querySelector('[data-ai-chat-title]')?.replaceChildren(document.createTextNode(copy.title));
+            if (handoffWhatsAppLink) handoffWhatsAppLink.textContent = copy.whatsappDraft;
+            if (handoffWhatsAppNote) handoffWhatsAppNote.textContent = copy.whatsappDraftNote;
+            chatQuickPrompts?.querySelectorAll('[data-ai-chat-prompt]').forEach(button => {
+                button.textContent = button.dataset[`aiChatLabel${chatLanguage === 'sw' ? 'Sw' : 'En'}`] || button.textContent;
+                button.dataset.aiChatPrompt = button.dataset[`aiChatPrompt${chatLanguage === 'sw' ? 'Sw' : 'En'}`] || button.dataset.aiChatPrompt;
+            });
+            if (handoffReasonText && handoffOffer && !handoffOffer.hidden) handoffReasonText.textContent = copy.question;
+            if (handoffYes) handoffYes.textContent = copy.share;
+            if (handoffNo) handoffNo.textContent = copy.addDetails;
+            const setText = (selector, value) => {
+                const element = document.querySelector(selector);
+                if (element) element.textContent = value;
+            };
+            setText('[data-ai-chat-personal-kicker]', copy.personal);
+            setText('[data-ai-chat-modal-title]', copy.modalTitle);
+            setText('[data-ai-chat-modal-copy]', copy.modalCopy);
+            setText('[data-ai-chat-summary-label]', copy.summaryLabel);
+            setText('[data-ai-chat-name-label]', copy.name);
+            setText('[data-ai-chat-email-label]', copy.email);
+            setText('[data-ai-chat-whatsapp-label]', copy.whatsapp);
+            setText('[data-ai-chat-budget-label]', copy.budget);
+            setText('[data-ai-chat-timeline-label]', copy.timeline);
+            setText('[data-ai-chat-consent-copy]', copy.consent);
+            document.querySelector('[data-ai-chat-budget-kes]')?.setAttribute('label', copy.budgetKES);
+            document.querySelector('[data-ai-chat-budget-usd]')?.setAttribute('label', copy.budgetUSD);
+            const optionLabels = [
+                ['[data-ai-chat-budget-empty]', copy.notDecided],
+                ['[name="budget"] option[value="Under KES 25,000"]', copy.under25],
+                ['[name="budget"] option[value="KES 25,000 to 75,000"]', copy.range25],
+                ['[name="budget"] option[value="KES 75,000 to 150,000"]', copy.range75],
+                ['[name="budget"] option[value="KES 150,000 or more"]', copy.above150],
+                ['[name="budget"] option[value="Under USD 200"]', copy.usdUnder200],
+                ['[name="budget"] option[value="USD 200 to 600"]', copy.usd200to600],
+                ['[name="budget"] option[value="USD 600 to 1,200"]', copy.usd600to1200],
+                ['[name="budget"] option[value="USD 1,200 or more"]', copy.usdAbove1200],
+                ['[data-ai-chat-timeline-empty]', copy.notDecided],
+                ['[name="timeline"] option[value="Within two weeks"]', copy.within2],
+                ['[name="timeline"] option[value="Within one month"]', copy.within1],
+                ['[name="timeline"] option[value="Within three months"]', copy.within3],
+                ['[name="timeline"] option[value="More than three months"]', copy.above3months],
+                ['[name="timeline"] option[value="Flexible"]', copy.flexible]
+            ];
+            optionLabels.forEach(([selector, value]) => setText(selector, value));
+            setText('[data-ai-chat-submit-label]', copy.send);
+            if (handoffStatus && !handoffStatus.classList.contains('is-error')) handoffStatus.textContent = '';
+        }
+
+        function updateClientProfile(data = {}) {
+            const name = typeof data.client_name === 'string' ? data.client_name.trim().slice(0, 80) : '';
+            const budget = typeof data.client_budget_option === 'string' ? data.client_budget_option : '';
+            const timeline = typeof data.client_timeline === 'string' ? data.client_timeline : '';
+            if (name) clientProfile.name = name;
+            if (budget) clientProfile.budget = budget;
+            if (timeline) clientProfile.timeline = timeline;
+
+            if (handoffNameInput && clientProfile.name && !handoffNameInput.dataset.clientEdited) {
+                handoffNameInput.value = clientProfile.name;
+            }
+            if (handoffBudgetSelect && clientProfile.budget && !handoffBudgetSelect.dataset.clientEdited) {
+                const knownOption = [...handoffBudgetSelect.options].some(option => option.value === clientProfile.budget);
+                if (knownOption) handoffBudgetSelect.value = clientProfile.budget;
+            }
+            if (handoffTimelineSelect && clientProfile.timeline && !handoffTimelineSelect.dataset.clientEdited) {
+                const knownOption = [...handoffTimelineSelect.options].some(option => option.value === clientProfile.timeline);
+                if (knownOption) handoffTimelineSelect.value = clientProfile.timeline;
+            }
+        }
+
+        function prepareWhatsAppBackup(summary) {
+            if (!handoffWhatsAppWrap || !handoffWhatsAppLink) return;
+            const projectSummary = String(summary || '').trim().slice(0, 1000);
+            if (!projectSummary) return;
+            const message = `${chatCopy[chatLanguage].whatsappDraftIntro}\n\n${projectSummary}`;
+            handoffWhatsAppLink.href = `https://wa.me/?text=${encodeURIComponent(message)}`;
+            handoffWhatsAppWrap.hidden = false;
+        }
+
+        handoffNameInput?.addEventListener('input', () => { handoffNameInput.dataset.clientEdited = 'true'; });
+        handoffBudgetSelect?.addEventListener('change', () => { handoffBudgetSelect.dataset.clientEdited = 'true'; });
+        handoffTimelineSelect?.addEventListener('change', () => { handoffTimelineSelect.dataset.clientEdited = 'true'; });
+
+        const splitGraphemes = value => typeof Intl.Segmenter === 'function'
+            ? Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(value), part => part.segment)
+            : Array.from(value);
+
+        function appendChatMessage(role, content, navigateTo = '', workFilter = '') {
+            const bubble = document.createElement('div');
+            bubble.className = `ai-chat-message ai-chat-message-${role}`;
+            let animationPromise = Promise.resolve();
+            if (role !== 'assistant') {
+                bubble.textContent = content;
+            } else {
+                const textNodes = [];
+                const addInline = (parent, text) => {
+                    const pattern = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g;
+                    let offset = 0;
+                    for (const match of text.matchAll(pattern)) {
+                        if (match.index > offset) {
+                            const node = document.createTextNode('');
+                            parent.appendChild(node);
+                            textNodes.push({ node, chars: splitGraphemes(text.slice(offset, match.index)) });
+                        }
+                        const token = match[0];
+                        const tag = token.startsWith('**') ? 'strong' : token.startsWith('`') ? 'code' : 'em';
+                        const element = document.createElement(tag);
+                        const node = document.createTextNode('');
+                        element.appendChild(node);
+                        parent.appendChild(element);
+                        textNodes.push({ node, chars: splitGraphemes(token.slice(tag === 'strong' ? 2 : 1, tag === 'strong' ? -2 : -1)) });
+                        offset = match.index + token.length;
+                    }
+                    if (offset < text.length || !text.length) {
+                        const node = document.createTextNode('');
+                        parent.appendChild(node);
+                        textNodes.push({ node, chars: splitGraphemes(text.slice(offset)) });
+                    }
+                };
+                const lines = content.replace(/\r/g, '').split('\n');
+                for (let index = 0; index < lines.length;) {
+                    const line = lines[index].trim();
+                    if (!line) { index += 1; continue; }
+                    const bullet = line.match(/^\*\s+(.+)$/);
+                    const numbered = line.match(/^\d+[.)]\s+(.+)$/);
+                    if (bullet || numbered) {
+                        const list = document.createElement(bullet ? 'ul' : 'ol');
+                        while (index < lines.length) {
+                            const item = lines[index].trim().match(bullet ? /^\*\s+(.+)$/ : /^\d+[.)]\s+(.+)$/);
+                            if (!item) break;
+                            const li = document.createElement('li');
+                            addInline(li, item[1]);
+                            list.appendChild(li);
+                            index += 1;
+                        }
+                        bubble.appendChild(list);
+                        continue;
+                    }
+                    const heading = line.match(/^#{1,3}\s+(.+)$/);
+                    const paragraph = document.createElement(heading ? 'strong' : 'p');
+                    addInline(paragraph, heading ? heading[1] : line);
+                    bubble.appendChild(paragraph);
+                    index += 1;
+                }
+                chatMessages.appendChild(bubble);
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+                const total = textNodes.reduce((sum, item) => sum + item.chars.length, 0);
+                if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || total < 2) {
+                    textNodes.forEach(item => { item.node.textContent = item.chars.join(''); });
+                } else {
+                    animationPromise = new Promise(resolve => {
+                        let nodeIndex = 0;
+                        let charIndex = 0;
+                        let shown = 0;
+                        const batch = Math.max(1, Math.ceil(total / 220));
+                        const reveal = () => {
+                            for (let count = 0; count < batch && nodeIndex < textNodes.length; count += 1) {
+                                const item = textNodes[nodeIndex];
+                                if (charIndex < item.chars.length) {
+                                    charIndex += 1;
+                                    shown += 1;
+                                    item.node.textContent += item.chars[charIndex - 1];
+                                }
+                                if (charIndex >= item.chars.length) { nodeIndex += 1; charIndex = 0; }
+                            }
+                            chatMessages.scrollTop = chatMessages.scrollHeight;
+                            if (shown < total) window.setTimeout(reveal, 13);
+                            else resolve();
+                        };
+                        reveal();
+                    });
+                }
+            }
+            const sectionTargets = {
+                work: ['#work', 'View selected work'],
+                case_study: ['#networks-case-study', 'Open the Networks Kenya case study'],
+                services: ['#services', 'Explore services'],
+                pricing: ['#pricing', 'View pricing'],
+                about: ['#about', 'Read about Stephen'],
+                contact: ['#contact', 'Open the enquiry form']
+            };
+            if (role === 'assistant' && sectionTargets[navigateTo]) {
+                const [target] = sectionTargets[navigateTo];
+                const filterLabels = {
+                    all: 'All work', seo: 'SEO projects', web: 'Web projects', motion: 'Motion work',
+                    vfx: 'Visual effects', editing: 'Editing work', graphics: 'Graphic design', archived: 'Archived work'
+                };
+                const label = navigateTo === 'work' && filterLabels[workFilter]
+                    ? `Open ${filterLabels[workFilter]}`
+                    : sectionTargets[navigateTo][1];
+                const link = document.createElement('a');
+                link.className = 'ai-chat-jump';
+                link.href = target;
+                link.textContent = label;
+                link.addEventListener('click', () => {
+                    if (navigateTo === 'work' && filterLabels[workFilter]) {
+                        const matchingFilter = filterButtons.find(button => button.dataset.filter === workFilter);
+                        if (matchingFilter) matchingFilter.click();
+                    } else if (navigateTo === 'case_study') {
+                        const seoFilter = filterButtons.find(button => button.dataset.filter === 'seo');
+                        if (seoFilter) seoFilter.click();
+                    }
+                    closeChat();
+                });
+                bubble.appendChild(document.createElement('br'));
+                bubble.appendChild(link);
+            }
+            if (role !== 'assistant') chatMessages.appendChild(bubble);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+            return animationPromise;
+        }
+
+        function resolvePortfolioProject(reference) {
+            if (typeof reference !== 'string' || !reference.trim()) return null;
+            const normalize = value => value.toLocaleLowerCase().replace(/&amp;/g, 'and').replace(/&/g, 'and')
+                .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+            const requested = normalize(reference);
+            const cards = [...document.querySelectorAll('.project-card[data-category]')];
+            const titled = cards.map(card => ({ card, title: card.querySelector('h3')?.textContent.trim() || '' }))
+                .filter(project => project.title);
+            const exact = titled.find(project => normalize(project.title) === requested);
+            if (exact) return exact;
+
+            const terms = requested.split(/\s+/).filter(term => term.length > 2);
+            if (!terms.length) return null;
+            const matches = titled.filter(project => {
+                const titleTerms = new Set(normalize(project.title).split(/\s+/));
+                return terms.every(term => titleTerms.has(term));
+            });
+            return matches.length === 1 ? matches[0] : null;
+        }
+
+        function appendMatchCard(match) {
+            if (!match || typeof match !== 'object') return;
+            const services = ['SEO', 'Web', 'Motion', 'Video editing', 'Graphic design'];
+            if (!services.includes(match.service) || typeof match.approach !== 'string' || !match.approach.trim()) return;
+
+            const priceServices = {
+                'KES 15,000 Express SEO Audit': 'SEO',
+                'KES 20,000 Express Landing Page Fix': 'Web',
+                'KES 25,000 Express Promo Reel': 'Motion',
+                'KES 35,000 Starter Website': 'Web',
+                'KES 7,500 Short Form Edit': 'Video editing',
+                'KES 20,000 Long Form Edit': 'Video editing',
+                'KES 45,000 Wedding Highlight Edit': 'Video editing',
+                'KES 20,000 VFX Shot Starter': 'Motion',
+                'KES 65,000 Motion Starter': 'Motion',
+                'KES 130,000 Web Foundation': 'Web',
+                'KES 39,000 Graphic Starter': 'Graphic design',
+                'KES 32,500 SEO Foundation': 'SEO'
+            };
+            const copy = chatCopy[chatLanguage];
+            const card = document.createElement('article');
+            card.className = 'ai-chat-match-card';
+            card.setAttribute('aria-label', copy.matchKicker);
+
+            const kicker = document.createElement('p');
+            kicker.className = 'ai-chat-match-kicker';
+            kicker.textContent = copy.matchKicker;
+            card.appendChild(kicker);
+
+            const serviceLabel = document.createElement('p');
+            serviceLabel.className = 'ai-chat-match-label';
+            serviceLabel.textContent = copy.recommended;
+            card.appendChild(serviceLabel);
+
+            const title = document.createElement('h3');
+            title.className = 'ai-chat-match-title';
+            title.textContent = chatLanguage === 'sw'
+                ? ({ SEO: 'SEO', Web: 'Tovuti na mifumo ya kidijitali', Motion: 'Michoro ya mwendo', 'Video editing': 'Uhariri wa video', 'Graphic design': 'Usanifu wa picha' })[match.service]
+                : match.service;
+            card.appendChild(title);
+
+            const approachLabel = document.createElement('p');
+            approachLabel.className = 'ai-chat-match-label';
+            approachLabel.textContent = copy.approach;
+            card.appendChild(approachLabel);
+
+            const approach = document.createElement('p');
+            approach.className = 'ai-chat-match-approach';
+            approach.textContent = match.approach.trim().slice(0, 320);
+            card.appendChild(approach);
+
+            const matchedProject = resolvePortfolioProject(match.project);
+            if (matchedProject) {
+                const sourceImage = matchedProject.card.querySelector('.project-video-trigger img, .project-image img');
+                if (sourceImage) {
+                    const imageUrl = new URL(sourceImage.getAttribute('src'), document.baseURI);
+                    if (['http:', 'https:'].includes(imageUrl.protocol)) {
+                        const preview = document.createElement('img');
+                        preview.className = 'ai-chat-match-preview';
+                        preview.src = imageUrl.href;
+                        preview.alt = sourceImage.alt || matchedProject.title;
+                        preview.loading = 'lazy';
+                        card.appendChild(preview);
+                    }
+                }
+            }
+
+            const details = document.createElement('dl');
+            details.className = 'ai-chat-match-details';
+            const addDetail = (label, value, linkInfo = null) => {
+                const row = document.createElement('div');
+                row.className = 'ai-chat-match-detail';
+                const term = document.createElement('dt');
+                term.textContent = label;
+                const description = document.createElement('dd');
+                if (linkInfo) {
+                    const link = document.createElement('a');
+                    link.className = 'ai-chat-match-link';
+                    link.href = linkInfo.href;
+                    link.textContent = `${linkInfo.label} ↗`;
+                    link.addEventListener('click', () => {
+                        if (linkInfo.filter) {
+                            const button = filterButtons.find(item => item.dataset.filter === linkInfo.filter);
+                            if (button) button.click();
+                            showAllProjects = true;
+                            renderProjects();
+                        }
+                        closeChat();
+                        window.requestAnimationFrame(() => {
+                            const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                            linkInfo.card.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
+                        });
+                    });
+                    description.appendChild(link);
+                    if (linkInfo.description) {
+                        const projectDescription = document.createElement('p');
+                        projectDescription.className = 'ai-chat-match-project-description';
+                        projectDescription.textContent = linkInfo.description;
+                        description.appendChild(projectDescription);
+                    }
+                } else {
+                    description.textContent = value;
+                }
+                row.append(term, description);
+                details.appendChild(row);
+            };
+
+            if (matchedProject) {
+                const description = matchedProject.card.querySelector('.project-card-copy p:not(.card-kicker)')?.textContent.trim() || '';
+                addDetail(copy.related, '', {
+                    label: matchedProject.title,
+                    href: matchedProject.card.id ? `#${matchedProject.card.id}` : '#work',
+                    filter: matchedProject.card.dataset.category,
+                    card: matchedProject.card,
+                    description
+                });
+            }
+            const hasStartingPrice = priceServices[match.starting_price] === match.service;
+            if (hasStartingPrice) addDetail(copy.package, match.starting_price);
+            if (details.childElementCount) card.appendChild(details);
+            if (hasStartingPrice) {
+                const note = document.createElement('p');
+                note.className = 'ai-chat-match-note';
+                note.textContent = copy.priceNote;
+                card.appendChild(note);
+                const priceLink = document.createElement('a');
+                priceLink.className = 'ai-chat-match-link';
+                priceLink.href = '#pricing';
+                priceLink.textContent = `${copy.viewPricing} ↗`;
+                priceLink.addEventListener('click', closeChat);
+                card.appendChild(priceLink);
+            }
+
+            chatMessages.appendChild(card);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        function openChat() {
+            chatPanel.hidden = false;
+            chatLauncher.setAttribute('aria-expanded', 'true');
+            if (!conversation.length) {
+                const welcome = 'Hi, I’m Stephen’s portfolio assistant. I can help you explore services, projects, and pricing, or shape an idea into a useful brief. No twenty question quiz, promise. If you like, tell me what I should call you as we chat. What are you working on? ✨';
+                conversation.push({ role: 'assistant', content: welcome });
+                appendChatMessage('assistant', welcome);
+            }
+            chatInput.focus();
+        }
+
+        function closeChat() {
+            chatPanel.hidden = true;
+            chatLauncher.setAttribute('aria-expanded', 'false');
+            chatLauncher.focus();
+        }
+
+        function closeHandoffModal() {
+            if (!handoffWrap || handoffWrap.hidden) return;
+            handoffWrap.hidden = true;
+            handoffYes?.focus();
+        }
+
+        function recentChatContext() {
+            const selected = [];
+            for (let index = conversation.length - 1; index >= 0 && selected.length < 24; index -= 1) {
+                const candidate = [conversation[index], ...selected];
+                const body = JSON.stringify({ messages: candidate });
+                const byteLength = typeof TextEncoder === 'function'
+                    ? new TextEncoder().encode(body).length
+                    : body.length * 2;
+                if (selected.length && byteLength > 28000) break;
+                selected.unshift(conversation[index]);
+            }
+            return selected;
+        }
+
+        function showHandoffOffer(reason, summary, serviceInterest) {
+            if (!handoffOffer || !handoffReasonText) return;
+            lastHandoffReason = reason || 'The visitor asked for help that needs Stephen’s input.';
+            lastHandoffSummary = summary || 'The client would like Stephen to follow up about a project. Their goals and scope still need clarification.';
+            lastServiceInterest = serviceInterest || 'Not sure';
+            handoffReasonText.textContent = chatCopy[chatLanguage].question;
+            if (handoffSummaryText) handoffSummaryText.textContent = lastHandoffSummary;
+            if (handoffSummaryInput) handoffSummaryInput.value = lastHandoffSummary;
+            updateClientProfile();
+            handoffOffer.hidden = false;
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        async function sendChatMessage(rawMessage) {
+            const message = rawMessage.trim();
+            if (!message || chatBusy) return;
+            if (window.location.protocol === 'file:') {
+                chatStatus.textContent = 'The assistant cannot connect when this file is opened directly. Open the portfolio through localhost or its hosted web address.';
+                return;
+            }
+
+            handoffOffer.hidden = true;
+            conversation.push({ role: 'user', content: message });
+            appendChatMessage('user', message);
+            chatInput.value = '';
+            if (chatQuickPrompts) chatQuickPrompts.hidden = true;
+            chatBusy = true;
+            chatSend.disabled = true;
+            chatInput.disabled = true;
+            chatStatus.textContent = chatCopy[chatLanguage].thinking;
+
+            try {
+                const response = await fetch(chatEndpoint, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                    body: JSON.stringify({ messages: recentChatContext(), handoff_sent: handoffSent })
+                });
+                const data = await response.json();
+                if (!response.ok || !data.success || typeof data.reply !== 'string') {
+                    throw new Error(data.error || 'The assistant could not reply just now.');
+                }
+
+                setChatLanguage(data.language);
+                updateClientProfile(data);
+                const contextReply = data.offer_handoff && data.handoff_summary
+                    ? `${data.reply}\n\nSummary proposed for Stephen: ${data.handoff_summary}`
+                    : data.reply;
+                conversation.push({ role: 'assistant', content: contextReply });
+                await appendChatMessage('assistant', data.reply, data.navigate_to || '', data.work_filter || '');
+                appendMatchCard(data.match_card);
+                if (data.offer_handoff) showHandoffOffer(data.handoff_reason, data.handoff_summary, data.service_interest);
+                chatStatus.textContent = '';
+            } catch (error) {
+                const fallbackReply = chatCopy[chatLanguage].fallback;
+                conversation.push({ role: 'assistant', content: fallbackReply });
+                await appendChatMessage('assistant', fallbackReply, 'contact');
+                chatStatus.textContent = '';
+            } finally {
+                chatBusy = false;
+                chatSend.disabled = false;
+                chatInput.disabled = false;
+                chatInput.focus();
+            }
+        }
+
+        chatLauncher.addEventListener('click', () => {
+            if (chatPanel.hidden) openChat();
+            else closeChat();
+        });
+        if (chatClose) chatClose.addEventListener('click', closeChat);
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && handoffWrap && !handoffWrap.hidden) {
+                closeHandoffModal();
+                return;
+            }
+            if (event.key === 'Escape' && !chatPanel.hidden) closeChat();
+        });
+        if (handoffClose) handoffClose.addEventListener('click', closeHandoffModal);
+        if (handoffWrap) {
+            handoffWrap.addEventListener('click', event => {
+                if (event.target === handoffWrap) closeHandoffModal();
+            });
+        }
+
+        chatForm.addEventListener('submit', event => {
+            event.preventDefault();
+            sendChatMessage(chatInput.value);
+        });
+        chatInput.addEventListener('keydown', event => {
+            if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
+            event.preventDefault();
+            if (typeof chatForm.requestSubmit === 'function') chatForm.requestSubmit();
+            else sendChatMessage(chatInput.value);
+        });
+        document.querySelectorAll('[data-ai-chat-prompt]').forEach(button => {
+            button.addEventListener('click', () => sendChatMessage(button.dataset.aiChatPrompt || ''));
+        });
+
+        if (handoffYes && handoffWrap) {
+            handoffYes.addEventListener('click', () => {
+                handoffWrap.hidden = false;
+                handoffSummaryInput?.focus();
+            });
+        }
+        if (handoffNo && handoffOffer) {
+            handoffNo.addEventListener('click', () => {
+                handoffOffer.hidden = true;
+                chatInput.focus();
+            });
+        }
+
+        if (handoffForm && handoffStatus) {
+            handoffForm.addEventListener('submit', async event => {
+                event.preventDefault();
+                if (handoffSent) return;
+
+                const accessKey = document.querySelector('#contact-form [name="access_key"]')?.value;
+                if (!accessKey) {
+                    handoffStatus.classList.add('is-error');
+                    handoffStatus.textContent = chatCopy[chatLanguage].configuration;
+                    prepareWhatsAppBackup(handoffSummaryInput?.value || lastHandoffSummary);
+                    return;
+                }
+
+                const submitButton = handoffForm.querySelector('button[type="submit"]');
+                const handoffFields = new FormData(handoffForm);
+                const emailPayload = new FormData();
+                emailPayload.set('access_key', accessKey);
+                emailPayload.set('from_name', 'Portfolio Assistant Referral');
+                emailPayload.set('subject', 'A visitor asked for Stephen’s help');
+                emailPayload.set('name', String(handoffFields.get('name') || '').trim());
+                emailPayload.set('email', String(handoffFields.get('email') || '').trim());
+                emailPayload.set('whatsapp', String(handoffFields.get('whatsapp') || '').trim() || 'Not provided');
+                emailPayload.set('budget', String(handoffFields.get('budget') || '').trim() || 'Not decided');
+                emailPayload.set('timeline', String(handoffFields.get('timeline') || '').trim() || 'Not decided');
+                emailPayload.set('service_interest', lastServiceInterest);
+                emailPayload.set('referral_reason', lastHandoffReason || 'The visitor requested a follow up.');
+                const approvedSummary = String(handoffFields.get('project_summary') || '').trim().slice(0, 1000);
+                lastHandoffSummary = approvedSummary;
+                emailPayload.set('project_summary', approvedSummary);
+                emailPayload.set('consent', chatLanguage === 'sw'
+                    ? 'Mteja amekubali kushiriki maelezo yake ya mawasiliano na muhtasari wa ombi lake la mradi na Stephen.'
+                    : 'The client agreed to share their contact details and this brief project summary with Stephen for follow up.');
+                emailPayload.set('botcheck', '');
+
+                submitButton.disabled = true;
+                submitButton.textContent = chatCopy[chatLanguage].sending;
+                handoffStatus.classList.remove('is-error');
+                handoffStatus.textContent = '';
+
+                try {
+                    const response = await fetch('https://api.web3forms.com/submit', {
+                        method: 'POST',
+                        headers: { Accept: 'application/json' },
+                        body: emailPayload
+                    });
+                    const data = await response.json();
+                    if (!response.ok || !data.success) {
+                        throw new Error(data.message || 'The referral could not be sent.');
+                    }
+                    handoffSent = true;
+                    try { sessionStorage.setItem('portfolio-assistant-handoff-sent', 'true'); } catch { /* Keep the in-page state when storage is unavailable. */ }
+                    handoffForm.reset();
+                    handoffStatus.textContent = chatCopy[chatLanguage].success;
+                    submitButton.textContent = chatCopy[chatLanguage].sent;
+                    prepareWhatsAppBackup(approvedSummary);
+                } catch (error) {
+                    handoffStatus.classList.add('is-error');
+                    handoffStatus.textContent = chatCopy[chatLanguage].failure;
+                    submitButton.disabled = false;
+                    submitButton.textContent = chatCopy[chatLanguage].send;
+                    prepareWhatsAppBackup(approvedSummary);
+                }
+            });
+        }
+    }
+})();
