@@ -265,3 +265,16 @@
     .creative-choice { min-height: 48px; border-radius: 12px; }
     .compass-result-actions, .creative-actions { align-items: stretch; flex-direction: column; }
 }
+@media (max-width: 640px) {
+    html, body { overflow-x: hidden; }
+    .service-page-main, .service-section, .service-client-tools, .client-tool-card,
+    .service-hero-grid > *, .service-section-heading > *, .service-card-grid > *,
+    .service-price-grid > *, .service-gallery > *, .graphic-gallery > *, .video-showcase > * { min-width: 0; }
+    .service-estimate { grid-template-columns: minmax(0, 1fr); }
+    .service-estimate-price { white-space: normal; overflow-wrap: anywhere; }
+    .proof-stat-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .proof-stat-pair p { min-width: 0; padding: 10px; }
+    .service-tabs { max-width: 100%; }
+    .client-tool-card, .compass-result, .creative-preview { overflow-wrap: anywhere; }
+    .roi-control input[type="range"] { min-width: 0; }
+}
