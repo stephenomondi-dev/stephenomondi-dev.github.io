@@ -700,7 +700,16 @@
                 services: ['#services', 'Explore services'],
                 pricing: ['#pricing', 'View pricing'],
                 about: ['#about', 'Read about Stephen'],
-                contact: ['#contact', 'Open the enquiry form']
+                contact: ['#contact', 'Open the enquiry form'],
+                tools: [document.getElementById('web-stack') ? '#web-stack' : document.getElementById('tools-stack') ? '#tools-stack' : 'index.html#tools-stack', chatLanguage === 'sw' ? 'Angalia zana na teknolojia' : 'Explore tools and technical stack'],
+                guides: ['guides.html', chatLanguage === 'sw' ? 'Soma miongozo ya vitendo' : 'Explore practical guides'],
+                seo_page: ['seo-services.html', chatLanguage === 'sw' ? 'Angalia huduma za SEO' : 'Explore SEO services'],
+                web_page: ['web-development.html', chatLanguage === 'sw' ? 'Angalia huduma za utengenezaji wa tovuti' : 'Explore web development'],
+                motion_page: ['motion-video-editing.html', chatLanguage === 'sw' ? 'Angalia huduma za video na motion' : 'Explore motion and video editing'],
+                graphic_page: ['graphic-design.html', chatLanguage === 'sw' ? 'Angalia huduma za usanifu wa picha' : 'Explore graphic design'],
+                website_guide: ['guide-website-cost-kenya.html', chatLanguage === 'sw' ? 'Soma mwongozo wa gharama za tovuti' : 'Read the website cost guide'],
+                seo_guide: ['guide-technical-seo-kenya.html', chatLanguage === 'sw' ? 'Soma mwongozo wa SEO ya kiufundi' : 'Read the technical SEO guide'],
+                motion_guide: ['guide-motion-explainers-b2b.html', chatLanguage === 'sw' ? 'Soma mwongozo wa motion explainers' : 'Read the motion explainer guide']
             };
             if (role === 'assistant' && sectionTargets[navigateTo]) {
                 const [target] = sectionTargets[navigateTo];

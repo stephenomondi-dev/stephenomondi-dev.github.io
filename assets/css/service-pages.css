@@ -285,3 +285,46 @@
     .roi-control input[type="range"] { min-width: 0; }
     .graphic-case-note dl > div { grid-template-columns: 72px minmax(0, 1fr); }
 }
+
+/* Guides and insights share the service-page palette and responsive grid. */
+.guide-hero { padding: 76px 0 56px; background: radial-gradient(circle at 88% 24%, rgba(220,235,227,.75), transparent 27%), var(--paper); }
+.guide-hero h1 { max-width: 900px; margin: 0; font-size: clamp(42px, 6vw, 72px); line-height: 1; letter-spacing: -.055em; }
+.guide-hero > .container > p:not(.eyebrow) { max-width: 760px; color: #58635d; font-size: 17px; }
+.guide-card-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.guide-card { display: flex; flex-direction: column; min-width: 0; padding: 24px; border: 1px solid var(--line); border-radius: 19px; background: #fff; box-shadow: 0 10px 30px rgba(24,32,28,.04); }
+.guide-card .card-kicker { color: var(--green); }
+.guide-card h2, .guide-card h3 { margin: 0 0 10px; font-size: 22px; line-height: 1.2; letter-spacing: -.03em; }
+.guide-card p { color: var(--muted); font-size: 14px; }
+.guide-card a { margin-top: auto; padding-top: 12px; color: var(--green); font-size: 13px; font-weight: 850; }
+.guide-cta { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-top: 28px; padding: 30px; border-radius: 22px; background: var(--ink); color: #fff; }
+.guide-cta h2 { margin: 0; font-size: clamp(24px, 3vw, 34px); line-height: 1.12; }
+.guide-cta p { max-width: 650px; margin: 8px 0 0; color: #c4cec8; font-size: 14px; }
+.guide-cta-actions { display: flex; flex: 0 0 auto; flex-wrap: wrap; gap: 10px; }
+.guide-article-layout { display: grid; grid-template-columns: minmax(0, 1fr) 250px; align-items: start; gap: 30px; }
+.guide-article { min-width: 0; padding: clamp(22px, 4vw, 42px); border: 1px solid var(--line); border-radius: 22px; background: #fff; }
+.guide-article h2 { margin: 35px 0 12px; font-size: clamp(25px, 3.4vw, 36px); line-height: 1.08; letter-spacing: -.04em; }
+.guide-article h3 { margin: 24px 0 8px; font-size: 20px; line-height: 1.2; }
+.guide-article p, .guide-article li { color: #4f5d54; font-size: 15px; line-height: 1.75; }
+.guide-article ul, .guide-article ol { padding-left: 22px; }
+.guide-article li + li { margin-top: 7px; }
+.guide-article a { color: var(--green); font-weight: 750; text-decoration: underline; text-underline-offset: 3px; }
+.guide-article .guide-lede { color: #38463d; font-size: 18px; line-height: 1.65; }
+.guide-takeaways { margin: 22px 0; padding: 20px 22px; border: 1px solid #d5e4d9; border-radius: 15px; background: #f2f7f3; }
+.guide-takeaways h2 { margin: 0 0 10px; font-size: 20px; letter-spacing: -.02em; }
+.guide-table-wrap { max-width: 100%; margin: 18px 0; overflow-x: auto; border: 1px solid var(--line); border-radius: 13px; }
+.guide-table { width: 100%; min-width: 570px; border-collapse: collapse; background: #fff; }
+.guide-table th, .guide-table td { padding: 12px 14px; border-bottom: 1px solid #e8ebe6; text-align: left; vertical-align: top; font-size: 13px; line-height: 1.55; }
+.guide-table th { background: #f1f5f1; color: var(--ink); font-weight: 850; }
+.guide-table td { color: #4f5d54; }
+.guide-table tr:last-child td { border-bottom: 0; }
+.guide-aside { position: sticky; top: 100px; display: grid; gap: 13px; }
+.guide-aside-card { padding: 19px; border: 1px solid #d8e3da; border-radius: 16px; background: #f2f7f3; }
+.guide-aside-card h2 { margin: 0 0 8px; font-size: 17px; }
+.guide-aside-card p, .guide-aside-card li { color: #536058; font-size: 12px; line-height: 1.6; }
+.guide-aside-card a { color: var(--green); font-weight: 800; }
+.guide-faq details { padding: 16px 18px; border: 1px solid var(--line); border-radius: 13px; background: #fff; }
+.guide-faq summary { font-weight: 800; cursor: pointer; }
+.guide-faq details p { margin-bottom: 0; }
+.guide-sources { padding-top: 15px; border-top: 1px solid var(--line); }
+@media (max-width: 900px) { .guide-card-grid { grid-template-columns: 1fr 1fr; } .guide-article-layout { grid-template-columns: minmax(0, 1fr); } .guide-aside { position: static; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) { .guide-hero { padding: 54px 0 42px; } .guide-card-grid { grid-template-columns: 1fr; } .guide-cta { align-items: stretch; flex-direction: column; padding: 23px; } .guide-cta-actions { flex-direction: column; } .guide-cta-actions .button { justify-content: center; } .guide-aside { grid-template-columns: 1fr; } }
