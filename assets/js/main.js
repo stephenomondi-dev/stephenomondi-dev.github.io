@@ -846,6 +846,17 @@
 
         function showHandoffOffer(reason, summary, serviceInterest) {
             if (!handoffOffer || !handoffReasonText) return;
+            handoffSent = false;
+            try { sessionStorage.removeItem('portfolio-assistant-handoff-sent'); } catch { /* Keep the in-page state when storage is unavailable. */ }
+            const handoffSubmitButton = handoffForm?.querySelector('button[type="submit"]');
+            if (handoffSubmitButton) {
+                handoffSubmitButton.disabled = false;
+                handoffSubmitButton.textContent = chatCopy[chatLanguage].send;
+            }
+            if (handoffStatus) {
+                handoffStatus.classList.remove('is-error');
+                handoffStatus.textContent = '';
+            }
             lastHandoffReason = reason || 'The visitor asked for help that needs Stephen’s input.';
             lastHandoffSummary = summary || 'The client would like Stephen to follow up about a project. Their goals and scope still need clarification.';
             lastServiceInterest = serviceInterest || 'Not sure';
