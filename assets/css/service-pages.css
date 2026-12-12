@@ -283,6 +283,7 @@
     .service-tabs { max-width: 100%; }
     .client-tool-card, .compass-result, .creative-preview { overflow-wrap: anywhere; }
     .roi-control input[type="range"] { min-width: 0; }
+    .project-brief-tool select, .project-brief-tool textarea { font-size: 16px; }
     .graphic-case-note dl > div { grid-template-columns: 72px minmax(0, 1fr); }
 }
 

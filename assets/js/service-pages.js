@@ -127,7 +127,23 @@
             document.querySelectorAll('[data-gallery-open]').forEach(button => button.addEventListener('click', () => { const source = button.querySelector('img'); if (!source) return; previous = button; image.src = source.src; image.alt = source.alt; caption.textContent = button.dataset.caption || source.alt; lightbox.hidden = false; document.body.classList.add('gallery-open'); lightbox.querySelector('[data-gallery-close]')?.focus(); }));
             lightbox.querySelectorAll('[data-gallery-close]').forEach(button => button.addEventListener('click', close));
             lightbox.addEventListener('click', event => { if (event.target === lightbox) close(); });
-            document.addEventListener('keydown', event => { if (event.key === 'Escape' && !lightbox.hidden) close(); });
+            document.addEventListener('keydown', event => {
+                if (lightbox.hidden) return;
+                if (event.key === 'Escape') { close(); return; }
+                if (event.key !== 'Tab') return;
+                const focusable = [...lightbox.querySelectorAll('button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')]
+                    .filter(element => element.getClientRects().length > 0);
+                if (!focusable.length) { event.preventDefault(); return; }
+                const first = focusable[0];
+                const last = focusable[focusable.length - 1];
+                if (event.shiftKey && (document.activeElement === first || !lightbox.contains(document.activeElement))) {
+                    event.preventDefault();
+                    last.focus();
+                } else if (!event.shiftKey && (document.activeElement === last || !lightbox.contains(document.activeElement))) {
+                    event.preventDefault();
+                    first.focus();
+                }
+            });
         }
     }
 

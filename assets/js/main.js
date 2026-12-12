@@ -73,6 +73,12 @@
     });
 
     document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && menuToggle && nav?.classList.contains('is-open')) {
+            closeMenu();
+            menuToggle.focus();
+            keyboardNavigation = false;
+            return;
+        }
         if (event.key === 'Tab' || event.key.startsWith('Arrow')) keyboardNavigation = true;
         if (event.key === 'Escape') {
             const openMenu = serviceMenus.find(menu => menu.classList.contains('is-open'));
@@ -103,6 +109,7 @@
     const workMoreWrap = document.querySelector('[data-work-more-wrap]');
     const workMoreButton = document.querySelector('[data-work-more]');
     const workMoreLabel = document.querySelector('[data-work-more-label]');
+    const projectFilterStatus = document.querySelector('[data-project-filter-status]');
     const initialProjectCount = 9;
     let activeCategory = 'all';
     let showAllProjects = false;
@@ -128,6 +135,17 @@
             workMoreLabel.textContent = showAllProjects
                 ? 'View less'
                 : `View all ${matchingProjects.length} projects`;
+        }
+        if (projectFilterStatus) {
+            const selectedFilter = filterButtons.find(button => button.dataset.filter === activeCategory);
+            const categoryName = selectedFilter?.textContent.trim() || 'work';
+            projectFilterStatus.textContent = activeCategory === 'all'
+                ? (showAllProjects
+                    ? `Showing all ${matchingProjects.length} projects.`
+                    : `Showing ${visibleProjects.length} featured projects. ${matchingProjects.length} projects are available in total.`)
+                : (visibleProjects.length < matchingProjects.length
+                    ? `Showing the first ${visibleProjects.length} of ${matchingProjects.length} ${categoryName} projects.`
+                    : `Showing all ${matchingProjects.length} ${categoryName} projects.`);
         }
     }
 
@@ -218,7 +236,24 @@
     });
 
     document.addEventListener('keydown', event => {
-        if (event.key === 'Escape' && lightbox && !lightbox.hidden) closeVideo();
+        if (!lightbox || lightbox.hidden) return;
+        if (event.key === 'Escape') { closeVideo(); return; }
+        if (event.key !== 'Tab' || !videoDialog) return;
+        const focusable = [...videoDialog.querySelectorAll('button:not([disabled]), iframe')]
+            .filter(element => element.getClientRects().length > 0);
+        if (!focusable.length) { event.preventDefault(); videoDialog.focus(); return; }
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && (document.activeElement === first || document.activeElement === videoDialog)) {
+            event.preventDefault();
+            last.focus();
+        } else if (!event.shiftKey && (document.activeElement === last || document.activeElement === videoDialog)) {
+            event.preventDefault();
+            first.focus();
+        }
+    });
+    document.addEventListener('focusin', event => {
+        if (lightbox && !lightbox.hidden && videoDialog && !videoDialog.contains(event.target)) videoDialog.focus();
     });
 
     const rateCacheKey = 'portfolio-kes-usd-rate';
@@ -381,6 +416,7 @@
 
             const submitButton = form.querySelector('button[type="submit"]');
             form.dataset.submitting = 'true';
+            form.setAttribute('aria-busy', 'true');
             submitButton.disabled = true;
             submitButton.textContent = 'Sending enquiry…';
             status.classList.remove('is-error');
@@ -403,6 +439,7 @@
                 status.textContent = 'The enquiry could not be sent just now. Please try again or use the WhatsApp button.';
             } finally {
                 form.dataset.submitting = 'false';
+                form.setAttribute('aria-busy', 'false');
                 submitButton.disabled = false;
                 submitButton.innerHTML = 'Send enquiry <span aria-hidden="true">→</span>';
             }
@@ -440,6 +477,7 @@
     if (chatLauncher && chatPanel && chatMessages && chatForm && chatInput && chatSend) {
         const conversation = [];
         let chatBusy = false;
+        let handoffReturnFocus = null;
         let lastHandoffReason = '';
         let lastHandoffSummary = '';
         let lastServiceInterest = 'Not sure';
@@ -920,7 +958,10 @@
         function closeHandoffModal() {
             if (!handoffWrap || handoffWrap.hidden) return;
             handoffWrap.hidden = true;
-            handoffYes?.focus();
+            document.body.classList.remove('ai-handoff-open');
+            const restoreTarget = handoffReturnFocus || handoffYes;
+            handoffReturnFocus = null;
+            restoreTarget?.focus();
         }
 
         function recentChatContext() {
@@ -975,6 +1016,7 @@
             chatInput.value = '';
             if (chatQuickPrompts) chatQuickPrompts.hidden = true;
             chatBusy = true;
+            chatForm.setAttribute('aria-busy', 'true');
             chatSend.disabled = true;
             chatInput.disabled = true;
             chatStatus.textContent = chatCopy[chatLanguage].thinking;
@@ -1007,6 +1049,7 @@
                 chatStatus.textContent = '';
             } finally {
                 chatBusy = false;
+                chatForm.setAttribute('aria-busy', 'false');
                 chatSend.disabled = false;
                 chatInput.disabled = false;
                 chatInput.focus();
@@ -1019,6 +1062,22 @@
         });
         if (chatClose) chatClose.addEventListener('click', closeChat);
         document.addEventListener('keydown', event => {
+            if (event.key === 'Tab' && handoffWrap && !handoffWrap.hidden) {
+                const dialog = handoffWrap.querySelector('[role="dialog"]');
+                const focusable = [...(dialog?.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])') || [])]
+                    .filter(element => element.getClientRects().length > 0 && !element.closest('[hidden]'));
+                if (focusable.length) {
+                    const first = focusable[0];
+                    const last = focusable[focusable.length - 1];
+                    if (event.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
+                        event.preventDefault();
+                        last.focus();
+                    } else if (!event.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) {
+                        event.preventDefault();
+                        first.focus();
+                    }
+                }
+            }
             if (event.key === 'Escape' && handoffWrap && !handoffWrap.hidden) {
                 closeHandoffModal();
                 return;
@@ -1048,7 +1107,9 @@
 
         if (handoffYes && handoffWrap) {
             handoffYes.addEventListener('click', () => {
+                handoffReturnFocus = document.activeElement;
                 handoffWrap.hidden = false;
+                document.body.classList.add('ai-handoff-open');
                 handoffSummaryInput?.focus();
             });
         }
@@ -1094,6 +1155,7 @@
                 emailPayload.set('botcheck', '');
 
                 submitButton.disabled = true;
+                handoffForm.setAttribute('aria-busy', 'true');
                 submitButton.textContent = chatCopy[chatLanguage].sending;
                 handoffStatus.classList.remove('is-error');
                 handoffStatus.textContent = '';
@@ -1120,6 +1182,8 @@
                     submitButton.disabled = false;
                     submitButton.textContent = chatCopy[chatLanguage].send;
                     prepareWhatsAppBackup(approvedSummary);
+                } finally {
+                    handoffForm.setAttribute('aria-busy', 'false');
                 }
             });
         }
