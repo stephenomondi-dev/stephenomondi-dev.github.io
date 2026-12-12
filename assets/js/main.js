@@ -703,6 +703,7 @@
                 contact: ['#contact', 'Open the enquiry form'],
                 tools: [document.getElementById('web-stack') ? '#web-stack' : document.getElementById('tools-stack') ? '#tools-stack' : 'index.html#tools-stack', chatLanguage === 'sw' ? 'Angalia zana na teknolojia' : 'Explore tools and technical stack'],
                 guides: ['guides.html', chatLanguage === 'sw' ? 'Soma miongozo ya vitendo' : 'Explore practical guides'],
+                cv: ['https://stephenomondi-dev.github.io/cv.html', chatLanguage === 'sw' ? 'Angalia wasifu wa Stephen' : 'View Stephen’s CV'],
                 seo_page: ['seo-services.html', chatLanguage === 'sw' ? 'Angalia huduma za SEO' : 'Explore SEO services'],
                 web_page: ['web-development.html', chatLanguage === 'sw' ? 'Angalia huduma za utengenezaji wa tovuti' : 'Explore web development'],
                 motion_page: ['motion-video-editing.html', chatLanguage === 'sw' ? 'Angalia huduma za video na motion' : 'Explore motion and video editing'],
