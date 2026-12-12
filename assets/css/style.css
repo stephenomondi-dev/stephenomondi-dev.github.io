@@ -1229,6 +1229,10 @@ img { display: block; max-width: 100%; }
     .stack-tool-grid.stack-tool-grid-seo { grid-template-columns: minmax(0, 1fr); }
     .stack-tool-grid-seo article { grid-column: auto; }
     .stack-tool-grid article { padding: 15px 16px; }
+    #tools-stack .stack-tool-grid,
+    #web-stack .stack-tool-grid { grid-template-columns: minmax(0, 1fr); }
+    #tools-stack .stack-tool-grid > article,
+    #web-stack .stack-tool-grid > article { grid-column: 1 / -1; min-width: 0; width: auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {
