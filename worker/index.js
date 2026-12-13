@@ -136,6 +136,65 @@ function safeHandoffService(value, shouldOffer) {
     return shouldOffer && allowed.includes(value) ? value : 'Not sure';
 }
 
+async function relayPortfolioLead(request, env, origin, allowed) {
+    if (request.method === 'OPTIONS') {
+        return new Response(null, { status: 204, headers: {
+            'Access-Control-Allow-Origin': origin,
+            'Access-Control-Allow-Methods': 'POST, OPTIONS',
+            'Access-Control-Allow-Headers': 'Content-Type, Accept',
+            'Access-Control-Max-Age': '86400',
+            'Vary': 'Origin'
+        } });
+    }
+    if (request.method !== 'POST') return jsonResponse({ success: false, error: 'Use POST to send a lead.' }, 405, origin, allowed);
+    if (!env.COMMAND_CENTER_WEBHOOK_URL || !env.COMMAND_CENTER_WEBHOOK_SECRET) {
+        return jsonResponse({ success: false, error: 'Lead sync is not configured.' }, 503, origin, allowed);
+    }
+    const length = Number(request.headers.get('Content-Length') || 0);
+    if (length > 16000) return jsonResponse({ success: false, error: 'Lead details are too large.' }, 413, origin, allowed);
+    const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+    if (!allowRate(`lead:${ip}`, Date.now())) return jsonResponse({ success: false, error: 'Please wait before sending another enquiry.' }, 429, origin, allowed);
+
+    let body;
+    try { body = await request.json(); } catch { body = null; }
+    if (!body || !['contact', 'referral'].includes(body.type)) return jsonResponse({ success: false, error: 'A supported lead type is required.' }, 400, origin, allowed);
+    const clean = (value, max) => cleanText(typeof value === 'string' ? value : '', max);
+    const name = clean(body.name, 180);
+    const summary = clean(body.summary, 1000);
+    if (!name) return jsonResponse({ success: false, error: 'A client name is required.' }, 400, origin, allowed);
+    const lead = {
+        submission_id: clean(body.submission_id, 120),
+        name,
+        email: clean(body.email, 200),
+        whatsapp: clean(body.whatsapp, 100),
+        service: clean(body.service, 120),
+        budget: clean(body.budget, 100),
+        timeline: clean(body.timeline, 100),
+        summary,
+        source: body.type === 'referral' ? 'Portfolio AI referral' : 'Portfolio enquiry'
+    };
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 7000);
+    try {
+        const response = await fetch(env.COMMAND_CENTER_WEBHOOK_URL, {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${env.COMMAND_CENTER_WEBHOOK_SECRET}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify(lead),
+            signal: controller.signal
+        });
+        if (!response.ok) {
+            console.error('Owner Command Center lead relay failed with status', response.status);
+            return jsonResponse({ success: false, error: 'Lead sync did not complete.' }, 502, origin, allowed);
+        }
+        return jsonResponse({ success: true }, 200, origin, allowed);
+    } catch (error) {
+        console.error('Owner Command Center lead relay failed', error?.name || 'network error');
+        return jsonResponse({ success: false, error: 'Lead sync is temporarily unavailable.' }, 502, origin, allowed);
+    } finally {
+        clearTimeout(timeout);
+    }
+}
+
 export default {
     async fetch(request, env) {
         const origin = request.headers.get('Origin') || '';
@@ -145,6 +204,15 @@ export default {
         }
 
         if (request.method === 'OPTIONS') {
+            if (new URL(request.url).pathname === '/lead-relay') {
+                return new Response(null, { status: 204, headers: {
+                    'Access-Control-Allow-Origin': origin,
+                    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+                    'Access-Control-Allow-Headers': 'Content-Type, Accept',
+                    'Access-Control-Max-Age': '86400',
+                    'Vary': 'Origin'
+                } });
+            }
             return new Response(null, { status: 204, headers: {
                 'Access-Control-Allow-Origin': origin,
                 'Access-Control-Allow-Methods': 'POST, OPTIONS',
@@ -152,6 +220,9 @@ export default {
                 'Access-Control-Max-Age': '86400',
                 'Vary': 'Origin'
             } });
+        }
+        if (new URL(request.url).pathname === '/lead-relay') {
+            return relayPortfolioLead(request, env, origin, allowed);
         }
         if (request.method !== 'POST') {
             return jsonResponse({ success: false, error: 'Use POST to send a message.' }, 405, origin, allowed);

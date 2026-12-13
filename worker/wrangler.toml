@@ -5,3 +5,4 @@ compatibility_date = "2026-12-10"
 [vars]
 # Exact site origins only. Do not include a path or trailing slash.
 ALLOWED_ORIGINS = "https://stephenomondi-dev.github.io"
+COMMAND_CENTER_WEBHOOK_URL = "https://fqcyijyfkqbdryholakm.supabase.co/functions/v1/command-center/webhook-lead"

@@ -8,9 +8,23 @@
     const scrollTopButton = document.querySelector('[data-scroll-top]');
     const serviceMenus = [...document.querySelectorAll('[data-services-menu]')];
     const desktopNavigation = window.matchMedia('(min-width: 761px)');
+    const portfolioWorkerUrl = document.querySelector('meta[name="portfolio-chat-endpoint"]')?.content.trim() || '';
     let keyboardNavigation = false;
 
     if (year) year.textContent = String(new Date().getFullYear());
+
+    function relayLeadToOwnerWorkspace(details) {
+        if (!portfolioWorkerUrl || !details || !details.name) return;
+        const submissionId = window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        fetch(new URL('/lead-relay', portfolioWorkerUrl), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({ ...details, submission_id: submissionId }),
+            keepalive: true
+        }).then(response => {
+            if (!response.ok) console.warn('Private lead sync did not complete. The enquiry email was still submitted.');
+        }).catch(() => console.warn('Private lead sync is unavailable. The enquiry email was still submitted.'));
+    }
 
     function closeServiceMenu(menu, restoreFocus = false) {
         const trigger = menu.querySelector('[data-services-trigger]');
@@ -432,6 +446,13 @@
                 if (!response.ok || !data.success) {
                     throw new Error(data.message || 'The enquiry could not be sent.');
                 }
+                const fields = new FormData(form);
+                relayLeadToOwnerWorkspace({
+                    type: 'contact', name: String(fields.get('name') || '').trim(), email: String(fields.get('email') || '').trim(),
+                    whatsapp: String(fields.get('whatsapp') || '').trim(), service: String(fields.get('service') || '').trim(),
+                    budget: String(fields.get('budget') || '').trim(), timeline: String(fields.get('timeline') || '').trim(),
+                    summary: String(fields.get('message') || '').trim()
+                });
                 status.textContent = 'Your enquiry was sent. Stephen will respond as soon as possible.';
                 form.reset();
             } catch (error) {
@@ -1170,6 +1191,12 @@
                     if (!response.ok || !data.success) {
                         throw new Error(data.message || 'The referral could not be sent.');
                     }
+                    relayLeadToOwnerWorkspace({
+                        type: 'referral', name: String(handoffFields.get('name') || '').trim(), email: String(handoffFields.get('email') || '').trim(),
+                        whatsapp: String(handoffFields.get('whatsapp') || '').trim(), service: lastServiceInterest,
+                        budget: String(handoffFields.get('budget') || '').trim(), timeline: String(handoffFields.get('timeline') || '').trim(),
+                        summary: approvedSummary
+                    });
                     handoffSent = true;
                     try { sessionStorage.setItem('portfolio-assistant-handoff-sent', 'true'); } catch { /* Keep the in-page state when storage is unavailable. */ }
                     handoffForm.reset();
