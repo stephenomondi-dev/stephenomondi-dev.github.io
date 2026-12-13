@@ -1093,6 +1093,25 @@
             <div class="ai-chat-messages" data-ai-chat-messages role="log" aria-live="polite" aria-relevant="additions text"></div>
             <p class="ai-chat-status" data-ai-chat-status role="status" aria-live="polite"></p>
 
+            <form class="ai-chat-feedback" data-ai-chat-feedback hidden>
+                <div class="ai-chat-feedback-heading">
+                    <p data-ai-chat-feedback-title>Was this helpful?</p>
+                    <button type="button" class="ai-chat-feedback-dismiss" data-ai-chat-feedback-dismiss aria-label="Dismiss feedback request">×</button>
+                </div>
+                <div class="ai-chat-feedback-rating" role="group" aria-label="Rate the assistant">
+                    <button type="button" data-ai-chat-rating="1" aria-label="1 out of 5">&#9733;</button>
+                    <button type="button" data-ai-chat-rating="2" aria-label="2 out of 5">&#9733;</button>
+                    <button type="button" data-ai-chat-rating="3" aria-label="3 out of 5">&#9733;</button>
+                    <button type="button" data-ai-chat-rating="4" aria-label="4 out of 5">&#9733;</button>
+                    <button type="button" data-ai-chat-rating="5" aria-label="5 out of 5">&#9733;</button>
+                </div>
+                <label class="sr-only" for="ai-chat-feedback-note" data-ai-chat-feedback-label>Optional note</label>
+                <textarea id="ai-chat-feedback-note" data-ai-chat-feedback-note maxlength="600" rows="2" placeholder="Anything we could improve? (optional)"></textarea>
+                <button type="submit" class="ai-chat-feedback-submit" data-ai-chat-feedback-submit disabled>Send feedback</button>
+                <p class="ai-chat-feedback-status" data-ai-chat-feedback-status role="status" aria-live="polite"></p>
+                <p class="ai-chat-feedback-privacy" data-ai-chat-feedback-privacy>Your rating is saved for Stephen to review. Your chat transcript is not included.</p>
+            </form>
+
             <div class="ai-chat-handoff-offer" data-ai-chat-handoff hidden>
                 <p data-ai-chat-handoff-reason role="status" aria-live="polite"></p>
                 <p class="ai-chat-handoff-summary" data-ai-chat-handoff-summary></p>

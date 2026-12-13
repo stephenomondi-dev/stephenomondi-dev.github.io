@@ -475,6 +475,10 @@
     const chatInput = document.querySelector('[data-ai-chat-input]');
     const chatSend = document.querySelector('[data-ai-chat-send]');
     const chatStatus = document.querySelector('[data-ai-chat-status]');
+    const chatFeedback = document.querySelector('[data-ai-chat-feedback]');
+    const chatFeedbackStatus = document.querySelector('[data-ai-chat-feedback-status]');
+    const chatFeedbackNote = document.querySelector('[data-ai-chat-feedback-note]');
+    const chatFeedbackSubmit = document.querySelector('[data-ai-chat-feedback-submit]');
     const chatQuickPrompts = document.querySelector('[data-ai-chat-quick]');
     const handoffOffer = document.querySelector('[data-ai-chat-handoff]');
     const handoffReasonText = document.querySelector('[data-ai-chat-handoff-reason]');
@@ -507,6 +511,7 @@
             catch { return false; }
         })();
         let chatLanguage = 'en';
+        let selectedChatRating = 0;
         const clientProfile = { name: '', budget: '', timeline: '' };
 
         const chatCopy = {
@@ -567,6 +572,7 @@
         function setChatLanguage(language) {
             chatLanguage = language === 'sw' ? 'sw' : 'en';
             const copy = chatCopy[chatLanguage];
+            updateFeedbackLanguage();
             chatPanel.lang = chatLanguage;
             chatInput.placeholder = copy.placeholder;
             chatSend.setAttribute('aria-label', copy.sendMessage);
@@ -629,6 +635,78 @@
             if (handoffStatus && !handoffStatus.classList.contains('is-error')) handoffStatus.textContent = '';
         }
 
+        function updateFeedbackLanguage() {
+            if (!chatFeedback) return;
+            const sw = chatLanguage === 'sw';
+            const copy = {
+                title: sw ? 'Mazungumzo haya yamekusaidia?' : 'Was this helpful?',
+                label: sw ? 'Kadiria msaidizi' : 'Rate the assistant',
+                note: sw ? 'Maoni ya hiari' : 'Optional note',
+                placeholder: sw ? 'Tunaweza kuboresha nini? (si lazima)' : 'Anything we could improve? (optional)',
+                send: sw ? 'Tuma maoni' : 'Send feedback',
+                sending: sw ? 'Inatuma…' : 'Sending…',
+                success: sw ? 'Asante. Maoni yako yamehifadhiwa kwa Stephen kuyapitia.' : 'Thanks. Your feedback is saved for Stephen to review.',
+                failure: sw ? 'Maoni hayakuweza kuhifadhiwa sasa. Jaribu tena baadaye.' : 'Feedback could not be saved just now. Please try again later.',
+                privacy: sw ? 'Maoni yanamsaidia Stephen kuboresha huduma. Nakala ya mazungumzo haijumuishwi.' : 'Your rating helps Stephen improve the experience. Your chat transcript is not included.'
+            };
+            const set = (selector, value) => { const element = document.querySelector(selector); if (element) element.textContent = value; };
+            set('[data-ai-chat-feedback-title]', copy.title);
+            set('[data-ai-chat-feedback-label]', copy.note);
+            set('[data-ai-chat-feedback-privacy]', copy.privacy);
+            document.querySelector('.ai-chat-feedback-rating')?.setAttribute('aria-label', copy.label);
+            chatFeedback?.querySelectorAll('[data-ai-chat-rating]').forEach(button => button.setAttribute('aria-label', `${button.dataset.aiChatRating} ${sw ? 'kati ya 5' : 'out of 5'}`));
+            document.querySelector('[data-ai-chat-feedback-dismiss]')?.setAttribute('aria-label', sw ? 'Funga ombi la maoni' : 'Dismiss feedback request');
+            if (chatFeedbackNote) chatFeedbackNote.placeholder = copy.placeholder;
+            if (chatFeedbackSubmit && !chatFeedbackSubmit.dataset.submitting) chatFeedbackSubmit.textContent = copy.send;
+            chatFeedback.dataset.successCopy = copy.success;
+            chatFeedback.dataset.failureCopy = copy.failure;
+        }
+
+        function maybeAskForRating() {
+            if (!chatFeedback || !chatFeedback.hidden || handoffSent || (handoffOffer && !handoffOffer.hidden) || (handoffWrap && !handoffWrap.hidden)) return;
+            if (conversation.filter(item => item.role === 'user').length < 3) return;
+            try { if (sessionStorage.getItem('portfolio-assistant-rated') === 'true' || sessionStorage.getItem('portfolio-assistant-rating-dismissed') === 'true') return; } catch { /* Optional session preference. */ }
+            chatFeedback.hidden = false;
+        }
+
+        chatFeedback?.querySelectorAll('[data-ai-chat-rating]').forEach(button => button.addEventListener('click', () => {
+            selectedChatRating = Number(button.dataset.aiChatRating) || 0;
+            chatFeedback.querySelectorAll('[data-ai-chat-rating]').forEach(item => {
+                item.classList.toggle('is-selected', Number(item.dataset.aiChatRating) <= selectedChatRating);
+                item.setAttribute('aria-pressed', String(Number(item.dataset.aiChatRating) === selectedChatRating));
+            });
+            if (chatFeedbackSubmit) chatFeedbackSubmit.disabled = !selectedChatRating;
+        }));
+        document.querySelector('[data-ai-chat-feedback-dismiss]')?.addEventListener('click', () => {
+            if (chatFeedback) chatFeedback.hidden = true;
+            try { sessionStorage.setItem('portfolio-assistant-rating-dismissed', 'true'); } catch { /* Optional session preference. */ }
+        });
+        chatFeedback?.addEventListener('submit', async event => {
+            event.preventDefault();
+            if (!selectedChatRating || !portfolioWorkerUrl || !chatFeedbackSubmit) return;
+            chatFeedbackSubmit.disabled = true;
+            chatFeedbackSubmit.dataset.submitting = 'true';
+            chatFeedbackSubmit.textContent = chatLanguage === 'sw' ? 'Inatuma…' : 'Sending…';
+            if (chatFeedbackStatus) { chatFeedbackStatus.textContent = ''; chatFeedbackStatus.classList.remove('is-error'); chatFeedbackStatus.dataset.state = ''; }
+            try {
+                const response = await fetch(new URL('/lead-relay', portfolioWorkerUrl), {
+                    method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                    body: JSON.stringify({ type: 'assistant_feedback', rating: selectedChatRating, comment: chatFeedbackNote?.value.trim().slice(0, 600) || '', language: chatLanguage, page: window.location.pathname })
+                });
+                if (!response.ok) throw new Error('Feedback request failed');
+                if (chatFeedbackStatus) { chatFeedbackStatus.textContent = chatFeedback.dataset.successCopy; chatFeedbackStatus.dataset.state = 'success'; }
+                if (chatFeedbackNote) chatFeedbackNote.disabled = true;
+                chatFeedback.querySelectorAll('[data-ai-chat-rating]').forEach(button => { button.disabled = true; });
+                try { sessionStorage.setItem('portfolio-assistant-rated', 'true'); } catch { /* Submission already succeeded. */ }
+            } catch {
+                if (chatFeedbackStatus) { chatFeedbackStatus.textContent = chatFeedback.dataset.failureCopy; chatFeedbackStatus.classList.add('is-error'); }
+            } finally {
+                delete chatFeedbackSubmit.dataset.submitting;
+                chatFeedbackSubmit.textContent = chatLanguage === 'sw' ? 'Tuma maoni' : 'Send feedback';
+                chatFeedbackSubmit.disabled = !selectedChatRating || chatFeedbackStatus?.dataset.state === 'success';
+            }
+        });
+
         function updateClientProfile(data = {}) {
             const name = typeof data.client_name === 'string' ? data.client_name.trim().slice(0, 80) : '';
             const budget = typeof data.client_budget_option === 'string' ? data.client_budget_option : '';
@@ -668,6 +746,15 @@
             : Array.from(value);
 
         function appendChatMessage(role, content, navigateTo = '', workFilter = '') {
+            content = String(content || '')
+                .replace(/&lt;br\s*\/?&gt;|<br\s*\/?>/gi, '\n')
+                .replace(/&lt;\/p\s*&gt;|<\/p\s*>/gi, '\n\n')
+                .replace(/&lt;p\s*&gt;|<p\s*>/gi, '')
+                .replace(/&lt;li\s*&gt;|<li\s*>/gi, '* ')
+                .replace(/&lt;\/li\s*&gt;|<\/li\s*>/gi, '\n')
+                .replace(/<[^>]*>|&lt;\/?[a-z][^&]*?&gt;/gi, '')
+                .replace(/^\s*(?:[-*+•]|\d+[.)])\s*$/gm, '')
+                .replace(/^\s*\|\s*(?:\|\s*)+$/gm, '');
             const bubble = document.createElement('div');
             bubble.className = `ai-chat-message ai-chat-message-${role}`;
             let animationPromise = Promise.resolve();
@@ -703,7 +790,7 @@
                 for (let index = 0; index < lines.length;) {
                     const line = lines[index].trim();
                     if (!line) { index += 1; continue; }
-                    const bullet = line.match(/^\*\s+(.+)$/);
+                    const bullet = line.match(/^[*+•-]\s+(.+)$/);
                     const numbered = line.match(/^\d+[.)]\s+(.+)$/);
                     if (bullet || numbered) {
                         const list = document.createElement(bullet ? 'ul' : 'ol');
@@ -1001,6 +1088,7 @@
 
         function showHandoffOffer(reason, summary, serviceInterest) {
             if (!handoffOffer || !handoffReasonText) return;
+            if (chatFeedback) chatFeedback.hidden = true;
             handoffSent = false;
             try { sessionStorage.removeItem('portfolio-assistant-handoff-sent'); } catch { /* Keep the in-page state when storage is unavailable. */ }
             const handoffSubmitButton = handoffForm?.querySelector('button[type="submit"]');
@@ -1023,6 +1111,24 @@
             chatMessages.scrollTop = chatMessages.scrollHeight;
         }
 
+        function isDirectStephenRequest(message) {
+            const text = String(message || '').toLowerCase();
+            return /\b(connect|introduce|put me in touch|speak|talk|contact|reach|refer|follow up|ask)\b.{0,55}\bstephen\b/i.test(text)
+                || /\bstephen\b.{0,55}\b(connect|introduce|speak|talk|contact|reach|refer|follow up|ask)\b/i.test(text)
+                || /\b(?:naomba|tafadhali)\b.{0,50}\b(?:unganishe|kuongea|wasiliana|mfuatilie)\b.{0,30}\bstephen\b/i.test(text);
+        }
+
+        function localHandoffSummary() {
+            const context = conversation.filter(item => item.role === 'user' && !isDirectStephenRequest(item.content)).slice(-3)
+                .map(item => item.content.trim()).filter(Boolean).join(' ');
+            if (chatLanguage === 'sw') return context
+                ? `Mteja ameomba kuwasiliana na Stephen. Maelezo aliyoshiriki: ${context}`.slice(0, 900)
+                : 'Mteja ameomba kuzungumza na Stephen. Bado hajashiriki maelezo ya mradi.';
+            return context
+                ? `The client asked to speak with Stephen. Relevant details they shared: ${context}`.slice(0, 900)
+                : 'The client asked to speak with Stephen but has not shared project details yet.';
+        }
+
         async function sendChatMessage(rawMessage) {
             const message = rawMessage.trim();
             if (!message || chatBusy) return;
@@ -1041,6 +1147,22 @@
             chatSend.disabled = true;
             chatInput.disabled = true;
             chatStatus.textContent = chatCopy[chatLanguage].thinking;
+
+            const thankedAfterHandoff = handoffSent && /\b(thanks?|thank you|appreciate|asante|shukrani)\b/i.test(message);
+            if (isDirectStephenRequest(message) && !thankedAfterHandoff) {
+                const reply = chatLanguage === 'sw'
+                    ? 'Naweza kusaidia. Nimeandaa muhtasari mfupi kutokana na ulichoeleza. Ukague hapa chini na uchague ikiwa ungependa kumtumia Stephen.'
+                    : 'I can help with that. I’ve prepared a short summary from what you’ve shared. Review it below and choose whether you want to send it to Stephen.';
+                conversation.push({ role: 'assistant', content: reply });
+                await appendChatMessage('assistant', reply);
+                showHandoffOffer('The client directly asked to speak with Stephen.', localHandoffSummary(), lastServiceInterest);
+                chatStatus.textContent = '';
+                chatBusy = false;
+                chatForm.setAttribute('aria-busy', 'false');
+                chatSend.disabled = false;
+                chatInput.disabled = false;
+                return;
+            }
 
             try {
                 const response = await fetch(chatEndpoint, {
@@ -1062,6 +1184,7 @@
                 await appendChatMessage('assistant', data.reply, data.navigate_to || '', data.work_filter || '');
                 appendMatchCard(data.match_card);
                 if (data.offer_handoff) showHandoffOffer(data.handoff_reason, data.handoff_summary, data.service_interest);
+                else maybeAskForRating();
                 chatStatus.textContent = '';
             } catch (error) {
                 const fallbackReply = chatCopy[chatLanguage].fallback;

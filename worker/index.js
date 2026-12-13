@@ -76,7 +76,7 @@ For match_card.approach, use one or two short plain text sentences in the client
 For match_card.project, recommend any portfolio project listed in the supplied facts when it genuinely fits the client need. Return its portfolio title, or an empty string when no example is useful. Do not favor one project by default, invent project titles, or invent outcome metrics. The website will match the title against actual portfolio cards and show that project description.
 Extract client_name only when the client explicitly gives their own name. Extract budget and timeline only from what the client actually said. Set client_budget_option to exactly one of: "", "Under KES 25,000", "KES 25,000 to 75,000", "KES 75,000 to 150,000", "KES 150,000 or more", "Under USD 200", "USD 200 to 600", "USD 600 to 1,200", or "USD 1,200 or more". Choose the closest fitting range in the same currency. Do not convert currencies. If the amount or currency is unclear, return an empty option. Set client_timeline to the closest exact choice from "Within two weeks", "Within one month", "Within three months", "More than three months", or "Flexible" only when supported by the client's words; otherwise return an empty string. Preserve known details across the conversation. The welcome already invites a name, so do not ask for it again. Use a volunteered name naturally and occasionally, never guess it.
 
-Return only a valid JSON object with exactly these fields: reply (string), offer_handoff (boolean), handoff_reason (short string), handoff_summary (short factual summary), service_interest (string), navigate_to (string), work_filter (string), language ("en" or "sw"), match_card (object or null), client_name (string), client_budget_option (string), and client_timeline (string). Set language to "sw" for Swahili replies and "en" for English replies. When offering handoff, briefly explain why Stephen's input would help and make clear the site will ask permission separately. Never claim a referral has been sent. Otherwise use empty handoff_reason and handoff_summary. Write handoff_summary as a concise, professional, client ready note of one to three sentences in the client's language. Capture the client's goal, relevant service, important requirements or constraints, and the specific point Stephen should clarify or follow up on. Omit greetings, repeated details, assistant explanations, and unrelated chat. Include only facts the client supplied or clearly requested. If little is known, say the client wants to discuss a project with Stephen and identify what remains unclear without guessing. For a match_card, return null unless the client has given enough information for a useful, tailored project recommendation. Otherwise include service (exactly SEO, Web, Motion, Video editing, or Graphic design), approach (a concise recommendation in the client's language), project (the title of any relevant portfolio project in the supplied facts, or an empty string), and starting_price (one exact listed package below, or an empty string). Recommend a related project only when it genuinely matches the need. Never invent a package or price, and show a price only when it clearly fits: "KES 15,000 Express SEO Audit", "KES 20,000 Express Landing Page Fix", "KES 25,000 Express Promo Reel", "KES 35,000 Starter Website", "KES 7,500 Short Form Edit", "KES 20,000 Long Form Edit", "KES 45,000 Wedding Highlight Edit", "KES 20,000 VFX Shot Starter", "KES 65,000 Motion Starter", "KES 130,000 Web Foundation", "KES 39,000 Graphic Starter", or "KES 32,500 SEO Foundation". Project details, service interest, navigation, and filters must match the supplied portfolio facts. Set service_interest only to SEO, Web, Motion, Video editing, Graphic design, or Not sure. Set navigate_to only to work, case_study, services, pricing, about, contact, tools, guides, cv, seo_page, web_page, motion_page, graphic_page, website_guide, seo_guide, motion_guide, or an empty string. Set work_filter only to seo, web, motion, vfx, editing, graphics, archived, all, or an empty string. Use a work filter only when navigate_to is work. For public tools or stack questions, navigate to tools. For CV or resume requests, navigate to cv. For guide discovery, navigate to guides; for a specific guide or service page, use its matching page value. For price questions, navigate to pricing. For Networks Kenya questions, navigate to case_study. For a specific project recommendation, navigate to work and select its category. For service overviews, navigate to services. Keep replies concise and easy to scan. Use short paragraphs, **bold labels** when useful, and * or numbered lists for multiple items. Use only simple Markdown formatting, never raw HTML or Markdown links. Avoid dash punctuation in visible replies.
+Return only a valid JSON object with exactly these fields: reply (string), offer_handoff (boolean), handoff_reason (short string), handoff_summary (short factual summary), service_interest (string), navigate_to (string), work_filter (string), language ("en" or "sw"), match_card (object or null), client_name (string), client_budget_option (string), and client_timeline (string). Set language to "sw" for Swahili replies and "en" for English replies. When offering handoff, briefly explain why Stephen's input would help and make clear the site will ask permission separately. Never claim a referral has been sent. Otherwise use empty handoff_reason and handoff_summary. Write handoff_summary as a concise, professional, client ready note of one to three sentences in the client's language. Capture the client's goal, relevant service, important requirements or constraints, and the specific point Stephen should clarify or follow up on. Omit greetings, repeated details, assistant explanations, and unrelated chat. Include only facts the client supplied or clearly requested. If little is known, say the client wants to discuss a project with Stephen and identify what remains unclear without guessing. For a match_card, return null unless the client has given enough information for a useful, tailored project recommendation. Otherwise include service (exactly SEO, Web, Motion, Video editing, or Graphic design), approach (a concise recommendation in the client's language), project (the title of any relevant portfolio project in the supplied facts, or an empty string), and starting_price (one exact listed package below, or an empty string). Recommend a related project only when it genuinely matches the need. Never invent a package or price, and show a price only when it clearly fits: "KES 15,000 Express SEO Audit", "KES 20,000 Express Landing Page Fix", "KES 25,000 Express Promo Reel", "KES 35,000 Starter Website", "KES 7,500 Short Form Edit", "KES 20,000 Long Form Edit", "KES 45,000 Wedding Highlight Edit", "KES 20,000 VFX Shot Starter", "KES 65,000 Motion Starter", "KES 130,000 Web Foundation", "KES 39,000 Graphic Starter", or "KES 32,500 SEO Foundation". Project details, service interest, navigation, and filters must match the supplied portfolio facts. Set service_interest only to SEO, Web, Motion, Video editing, Graphic design, or Not sure. Set navigate_to only to work, case_study, services, pricing, about, contact, tools, guides, cv, seo_page, web_page, motion_page, graphic_page, website_guide, seo_guide, motion_guide, or an empty string. Set work_filter only to seo, web, motion, vfx, editing, graphics, archived, all, or an empty string. Use a work filter only when navigate_to is work. For public tools or stack questions, navigate to tools. For CV or resume requests, navigate to cv. For guide discovery, navigate to guides; for a specific guide or service page, use its matching page value. For price questions, navigate to pricing. For Networks Kenya questions, navigate to case_study. For a specific project recommendation, navigate to work and select its category. For service overviews, navigate to services. Keep replies concise and easy to scan. Use short paragraphs, **bold labels** when useful, and * or numbered lists for multiple items. Use only simple Markdown formatting, never raw HTML or Markdown links. Avoid dash punctuation in visible replies. Never return HTML tags or entities such as <br>, <p>, or &lt;br&gt;; use plain newlines instead. Do not create empty headings, list items, table rows, or table cells; omit incomplete content and finish the answer before returning JSON.
 
 PORTFOLIO FACTS:
 ${PORTFOLIO_KNOWLEDGE}`;
@@ -131,6 +131,18 @@ function cleanText(value, maxLength) {
     return Array.from(value.trim()).slice(0, maxLength).join('');
 }
 
+function cleanAssistantReply(value, maxLength) {
+    if (typeof value !== 'string') return '';
+    return cleanText(value
+        .replace(/&lt;br\s*\/?&gt;|<br\s*\/?\s*>/gi, '\n')
+        .replace(/&lt;\/p\s*&gt;|<\/p\s*>/gi, '\n\n')
+        .replace(/&lt;p\s*&gt;|<p\s*>/gi, '')
+        .replace(/&lt;li\s*&gt;|<li\s*>/gi, '\n• ')
+        .replace(/&lt;\/li\s*&gt;|<\/li\s*>/gi, '')
+        .replace(/&lt;\/?[a-z][^&]*?&gt;/gi, '')
+        .replace(/<[^>]*>/g, ''), maxLength);
+}
+
 function safeHandoffService(value, shouldOffer) {
     const allowed = ['SEO', 'Web', 'Motion', 'Video editing', 'Graphic design', 'Not sure'];
     return shouldOffer && allowed.includes(value) ? value : 'Not sure';
@@ -157,8 +169,26 @@ async function relayPortfolioLead(request, env, origin, allowed) {
 
     let body;
     try { body = await request.json(); } catch { body = null; }
-    if (!body || !['contact', 'referral'].includes(body.type)) return jsonResponse({ success: false, error: 'A supported lead type is required.' }, 400, origin, allowed);
+    if (!body || !['contact', 'referral', 'assistant_feedback'].includes(body.type)) return jsonResponse({ success: false, error: 'A supported submission type is required.' }, 400, origin, allowed);
     const clean = (value, max) => cleanText(typeof value === 'string' ? value : '', max);
+    if (body.type === 'assistant_feedback') {
+        const rating = Number(body.rating);
+        if (!Number.isInteger(rating) || rating < 1 || rating > 5) return jsonResponse({ success: false, error: 'Choose a rating from 1 to 5.' }, 400, origin, allowed);
+        const feedback = { type: 'assistant_feedback', rating, comment: clean(body.comment, 600), language: body.language === 'sw' ? 'sw' : 'en', page: clean(body.page, 180) };
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 7000);
+        try {
+            const response = await fetch(env.COMMAND_CENTER_WEBHOOK_URL, { method: 'POST', headers: { 'Authorization': `Bearer ${env.COMMAND_CENTER_WEBHOOK_SECRET}`, 'Content-Type': 'application/json' }, body: JSON.stringify(feedback), signal: controller.signal });
+            if (!response.ok) {
+                console.error('Owner Command Center feedback relay failed with status', response.status);
+                return jsonResponse({ success: false, error: 'Feedback could not be saved.' }, 502, origin, allowed);
+            }
+            return jsonResponse({ success: true }, 200, origin, allowed);
+        } catch (error) {
+            console.error('Owner Command Center feedback relay failed', error?.name || 'network error');
+            return jsonResponse({ success: false, error: 'Feedback service is temporarily unavailable.' }, 502, origin, allowed);
+        } finally { clearTimeout(timeout); }
+    }
     const name = clean(body.name, 180);
     const summary = clean(body.summary, 1000);
     if (!name) return jsonResponse({ success: false, error: 'A client name is required.' }, 400, origin, allowed);
@@ -353,7 +383,7 @@ export default {
             'KES 32,500 SEO Foundation': 'SEO'
         };
         const matchService = matchServices.includes(match.service) ? match.service : '';
-        const matchApproach = cleanText(match.approach, 320);
+        const matchApproach = cleanAssistantReply(match.approach, 320);
         const matchCard = matchService && matchApproach ? {
             service: matchService,
             approach: matchApproach,
@@ -362,10 +392,10 @@ export default {
         } : null;
         return jsonResponse({
             success: true,
-            reply: cleanText(assistantData.reply, 1400) || 'I am not sure about that. Would you like me to ask Stephen to follow up?',
-            offer_handoff: offerHandoff || !cleanText(assistantData.reply, 1400),
+            reply: cleanAssistantReply(assistantData.reply, 1400) || 'I am not sure about that. Would you like me to ask Stephen to follow up?',
+            offer_handoff: offerHandoff || !cleanAssistantReply(assistantData.reply, 1400),
             handoff_reason: offerHandoff ? cleanText(assistantData.handoff_reason, 220) : '',
-            handoff_summary: offerHandoff ? cleanText(assistantData.handoff_summary, 420) : '',
+            handoff_summary: offerHandoff ? cleanAssistantReply(assistantData.handoff_summary, 420) : '',
             service_interest: safeHandoffService(assistantData.service_interest, offerHandoff),
             navigate_to: navigateTo,
             work_filter: navigateTo === 'work' && filters.includes(assistantData.work_filter) ? assistantData.work_filter : '',
