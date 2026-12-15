@@ -650,3 +650,38 @@ main .service-grid article > span { color: #A5B4FC; }
 .privacy-content :is(p, li),
 .guide-article :is(p, li) { max-width: 72ch; }
 .guide-card-grid > .guide-card { width: 100%; max-width: none; }
+
+/* CV project summaries: give each item breathing room and keep copy inside its card. */
+.page .main,
+.page .main > .section { min-width: 0; }
+.page .main > .section > h2 { margin-bottom: 18px; }
+.page .main .project {
+    min-width: 0;
+    margin: 0 0 14px;
+    padding: 18px;
+    overflow-wrap: anywhere;
+    border: 1px solid rgba(196, 181, 253, .14);
+    border-radius: 12px;
+    background: linear-gradient(180deg, #18152B 0%, #12101E 100%);
+}
+.page .main .project:last-child { margin-bottom: 0; }
+.page .main .project .tag {
+    max-width: 100%;
+    padding: 4px 8px;
+    border: 1px solid rgba(165, 180, 252, .2);
+    border-radius: 999px;
+    background: rgba(165, 180, 252, .08);
+    color: #C4B5FD;
+    font-size: 9px;
+    line-height: 1.5;
+    letter-spacing: .08em;
+}
+.page .main .project h3 { margin: 2px 0 8px; color: #F5F3FF; font-size: 16px; line-height: 1.4; }
+.page .main .project p { max-width: 72ch; color: #C4C0D8; font-size: 13px; line-height: 1.7; }
+.page .main .project .evidence { gap: 7px; margin: 13px 0 10px; }
+.page .main .project .evidence span { padding: 6px 9px; border: 1px solid rgba(196, 181, 253, .12); border-radius: 7px; background: #211D35; color: #DDD6FE; font-size: 11px; }
+.page .main .project .fine-print { margin-top: 9px; color: #A29DBB !important; font-size: 11px !important; }
+@media (max-width: 700px) {
+    .page .body { grid-template-columns: minmax(0, 1fr); }
+    .page .main { width: 100%; }
+}
