@@ -359,6 +359,56 @@ input:focus, select:focus, textarea:focus { border-color: #A5B4FC !important; ou
     .ai-chat-status.is-thinking::after { animation: none; opacity: .75; }
 }
 
+/* Compact the homepage hero on phones so the introduction and actions come before the portrait. */
+@media (max-width: 640px) {
+    .hero { padding: 34px 0 44px; }
+    .hero-grid { grid-template-columns: minmax(0, 1fr); align-items: start; gap: 18px; }
+    .hero-copy { display: contents; }
+    .hero-copy > .eyebrow { grid-row: 1; max-width: 40ch; margin-bottom: 4px; font-size: 10px; line-height: 1.5; }
+    .hero-copy > h1 { grid-row: 2; }
+    .hero-copy > .hero-intro { grid-row: 3; margin-top: 10px; font-size: clamp(16px, 4.6vw, 19px); line-height: 1.5; }
+    .hero-copy > .device-experience-note { grid-row: 4; }
+    .hero-copy > .hero-actions { grid-row: 5; margin-top: 4px; }
+    .hero-portrait { grid-row: 6; }
+    .hero-copy > .hero-proof { grid-row: 7; margin-top: 12px; }
+    .hero h1 { max-width: 11ch; font-size: clamp(40px, 11.5vw, 52px); line-height: 1; letter-spacing: -.06em; }
+    .portrait-frame {
+        display: flex;
+        flex-direction: column;
+        width: min(230px, 68vw);
+        max-height: none;
+        aspect-ratio: auto;
+        margin-inline: auto;
+        padding: 9px;
+        border-radius: 120px 120px 16px 16px;
+        background: #161326;
+    }
+    .portrait-label {
+        position: static;
+        order: 0;
+        align-self: center;
+        width: max-content;
+        max-width: 100%;
+        margin: 0 0 9px;
+        padding: 7px 10px;
+        font-size: 10px;
+        line-height: 1.35;
+        text-align: center;
+    }
+    .portrait-frame img {
+        order: 1;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 4 / 5;
+        border-radius: 110px 110px 9px 9px;
+        object-fit: cover;
+        object-position: top center;
+    }
+    .hero-portrait > p { max-width: 34ch; margin: 10px auto 0; font-size: 13px; }
+    .ai-chat-launcher { bottom: calc(12px + env(safe-area-inset-bottom)); }
+    body:has(.scroll-top-button:not([hidden])) .ai-chat-launcher { bottom: calc(78px + env(safe-area-inset-bottom)); }
+}
+
 @media (max-width: 640px) {
     .hero-proof div { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); padding: 14px; }
     .portrait-frame { border: 1px solid rgba(196, 181, 253, .12); border-radius: 16px; background: var(--surface); }
@@ -581,3 +631,22 @@ main .service-grid article > span { color: #A5B4FC; }
 @media (prefers-reduced-motion: reduce) {
     .reveal-on-scroll { opacity: 1; transform: none; }
 }
+
+@media (max-width: 640px) {
+    .hero .portrait-frame { overflow: visible; border-radius: 18px; background: #161326; }
+    .hero .portrait-label { max-width: none; white-space: nowrap; font-size: clamp(9px, 2.8vw, 10px); }
+    .hero .portrait-frame img { border-radius: 110px 110px 9px 9px; }
+}
+
+/* Let subpage content cards use their full layout track; constrain only the reading measure. */
+.privacy-main > .container > .privacy-content,
+.guide-card-grid,
+.guide-article-layout,
+.guide-article {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+}
+.privacy-content :is(p, li),
+.guide-article :is(p, li) { max-width: 72ch; }
+.guide-card-grid > .guide-card { width: 100%; max-width: none; }
