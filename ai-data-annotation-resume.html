@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Stephen Omondi’s resume for remote AI training, data annotation, LLM evaluation, response ranking and image segmentation contract work.">
+  <meta name="robots" content="index,follow">
+  <title>Stephen Omondi | AI Training &amp; Data Annotation Resume</title>
+  <link rel="icon" type="image/png" sizes="512x512" href="assets/img/favicon.png">
+  <link rel="stylesheet" href="assets/css/ui-polish.css">
+  <style>
+    :root{color-scheme:dark;--ink:#f5f3ff;--muted:#b4b0cc;--accent:#a5b4fc;--surface:#161326;--line:rgba(196,181,253,.16);--paper:#0b0a14}
+    *{box-sizing:border-box}body{margin:0;background:#0b0a14;color:var(--ink);font:15px/1.6 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+    a{color:#c4b5fd;text-underline-offset:3px}.resume{width:min(100% - 32px,1020px);margin:32px auto;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:var(--surface)}
+    .topbar{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:17px 42px;border-bottom:1px solid var(--line);background:#100e1c}.wordmark{color:var(--ink);font-weight:750;text-decoration:none}.top-links{display:flex;align-items:center;gap:18px;color:var(--muted);font-size:13px}.print-button{border:0;border-radius:999px;background:var(--accent);color:#0b0a14;padding:10px 16px;font-weight:750;cursor:pointer}
+    .hero{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 165px;gap:34px;align-items:center;padding:48px 54px;background:#100e1c;border-bottom:1px solid var(--line)}.eyebrow{margin:0 0 10px;color:#c4b5fd;font-size:10px;font-weight:750;letter-spacing:.16em;text-transform:uppercase}.hero h1{margin:0;font-size:clamp(38px,6vw,62px);line-height:1;letter-spacing:-.055em}.hero h1 span{display:block;margin-top:12px;color:#c4c0d8;font-size:clamp(14px,2vw,17px);font-weight:550;letter-spacing:.015em;line-height:1.4}.hero-summary{max-width:650px;margin:20px 0 0;color:#d1cde0;font-size:15px}.portrait{width:150px;height:170px;object-fit:cover;object-position:center 22%;border:1px solid var(--line);border-radius:80px 80px 18px 18px}
+    .body{display:grid;grid-template-columns:minmax(220px,.78fr) minmax(0,1.7fr);gap:38px;padding:38px 54px 44px}.sidebar,.main{min-width:0}.section{margin:0 0 28px}.section:last-child{margin-bottom:0}.section h2{margin:0 0 14px;padding-bottom:9px;border-bottom:1px solid var(--line);color:#c4b5fd;font-size:11px;letter-spacing:.13em;text-transform:uppercase}.intro{margin:0;color:#d1cde0}.focus-list{margin:0;padding:0;list-style:none}.focus-list li{position:relative;margin:0 0 9px;padding-left:14px;color:#d1cde0;font-size:13px}.focus-list li::before{position:absolute;left:0;top:.68em;width:5px;height:5px;border-radius:50%;background:#a5b4fc;content:""}.project{margin:0 0 13px;padding:17px;border:1px solid var(--line);border-radius:12px;background:linear-gradient(180deg,#18152b,#12101e);break-inside:avoid}.project:last-child{margin-bottom:0}.tag{display:inline-block;margin:0 0 7px;padding:4px 8px;border:1px solid rgba(165,180,252,.2);border-radius:999px;background:rgba(165,180,252,.08);color:#c4b5fd;font-size:9px;font-weight:750;letter-spacing:.08em;text-transform:uppercase}.project h3,.capability h3{margin:0 0 7px;color:#f5f3ff;font-size:15px;line-height:1.4}.project p,.capability p{margin:0;color:#c4c0d8;font-size:13px;line-height:1.65}.project p+p{margin-top:8px}.capability{margin:0 0 15px}.capability:last-child{margin-bottom:0}.capability h3{font-size:13px}.closing{display:flex;justify-content:space-between;gap:15px;padding:18px 54px;border-top:1px solid var(--line);background:#100e1c;color:var(--muted);font-size:11px}.closing strong{color:var(--ink)}
+    @media(max-width:700px){.resume{width:calc(100% - 18px);margin:9px auto;border-radius:12px}.topbar{padding:14px 18px}.top-links{gap:10px;font-size:11px}.hero{grid-template-columns:minmax(0,1fr) 88px;gap:14px;padding:30px 22px}.hero h1{font-size:42px}.hero-summary{grid-column:1/-1;margin-top:4px;font-size:14px}.portrait{width:82px;height:105px}.body{grid-template-columns:minmax(0,1fr);gap:24px;padding:26px 20px}.sidebar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}.section{margin-bottom:0}.closing{padding:16px 20px;flex-direction:column}}
+    @media(max-width:430px){.top-links a:nth-child(2){display:none}.hero{padding:26px 18px}.hero h1{font-size:37px}.body{padding:22px 16px}.sidebar{grid-template-columns:minmax(0,1fr)}.project{padding:14px}}
+    @page{size:A4;margin:12mm}@media print{html,body{background:#fff!important;color:#17201b!important;font-size:9.5pt;print-color-adjust:exact;-webkit-print-color-adjust:exact}.resume{width:100%;max-width:none;margin:0;border:0;border-radius:0;box-shadow:none}.topbar{padding:7mm 10mm}.top-links,.print-button{display:none}.hero{padding:9mm 10mm;grid-template-columns:1fr 34mm;gap:7mm;break-inside:avoid}.hero h1{font-size:32pt}.hero h1 span{font-size:10pt}.hero-summary{font-size:10pt}.portrait{width:31mm;height:36mm}.body{grid-template-columns:58mm 1fr;gap:9mm;padding:8mm 10mm}.section{margin-bottom:6mm}.section h2{font-size:8pt;margin-bottom:3mm}.project{padding:4mm;margin-bottom:3mm;background:#f8f8fb!important;border-color:#d7d5e1!important}.project h3,.capability h3{color:#17201b!important;font-size:9.5pt}.project p,.capability p,.intro,.focus-list li{color:#343b40!important;font-size:8.2pt}.tag{color:#353653!important;background:#f0eff7!important}.closing{padding:5mm 10mm;background:#fff!important}.section,.capability{break-inside:avoid}a{color:inherit;text-decoration:none}}
+  </style>
+</head>
+<body>
+  <div class="resume">
+    <header class="topbar">
+      <span class="wordmark">Charlton Clayton</span>
+      <nav class="top-links" aria-label="Resume actions">
+        <button class="print-button" type="button" onclick="window.print()">Print or save PDF</button>
+      </nav>
+    </header>
+    <section class="hero" aria-labelledby="resume-name">
+      <div>
+        <p class="eyebrow">Remote · Freelance · Contract</p>
+        <h1 id="resume-name">Charlton<br>Clayton<span>Generalist AI Trainer · Data Annotation Specialist</span></h1>
+        <p class="hero-summary">Project based experience supporting AI training and data quality workflows. Available for remote contract work in data annotation, LLM evaluation, response ranking, prompt testing, and image cutout or segmentation.</p>
+      </div>
+      <img class="portrait" src="assets/img/stephen-omondi-seo-web-developer-kenya.jpg" width="439" height="568" alt="Portrait of Stephen Omondi" fetchpriority="high" decoding="async">
+    </section>
+    <div class="body">
+      <aside class="sidebar" aria-label="Profile and skills">
+        <section class="section">
+          <h2>Profile</h2>
+          <p class="intro">I bring careful judgment, clear written communication, and practical digital experience to structured human review tasks. I follow task instructions closely, check edge cases, and aim for consistent, well supported evaluations.</p>
+        </section>
+        <section class="section">
+          <h2>Core task areas</h2>
+          <ul class="focus-list">
+            <li>AI response evaluation and quality review</li>
+            <li>LLM prompt writing, testing, and grading</li>
+            <li>Response comparison, ranking, and preference selection</li>
+            <li>RLHF review and rubric based assessment</li>
+            <li>Data labeling and image annotation</li>
+            <li>Image cutout and segmentation workflows</li>
+            <li>Factuality, instruction following, and safety checks</li>
+          </ul>
+        </section>
+        <section class="section">
+          <h2>Working strengths</h2>
+          <div class="capability"><h3>Quality focused</h3><p>Consistent rubric use, careful comparisons, and attention to task requirements.</p></div>
+          <div class="capability"><h3>Digital fluency</h3><p>Comfortable with web tools, structured forms, documentation, and remote workflows.</p></div>
+          <div class="capability"><h3>Communication</h3><p>Clear written reasoning, concise notes, and dependable asynchronous collaboration.</p></div>
+        </section>
+      </aside>
+      <main class="main">
+        <section class="section">
+          <h2>Platform experience</h2>
+          <article class="project">
+            <span class="tag">Project based platform engagements</span>
+            <h3>Generalist AI training and data tasks</h3>
+            <p>Project based platform experience includes generalist AI training, data labeling and annotation, and image cutout tasks through Outlier AI and Handshake AI, with current activity on Ethos.</p>
+            <p>These are platform engagements on a project basis. They are not direct employment claims.</p>
+          </article>
+        </section>
+        <section class="section">
+          <h2>Relevant workflow experience</h2>
+          <article class="project">
+            <span class="tag">Language model evaluation</span>
+            <h3>Prompt review, response grading, and ranking</h3>
+            <p>Available for prompt evaluation and testing, side by side response comparison, instruction following review, factuality checks, rubric based grading, and RLHF quality review.</p>
+          </article>
+          <article class="project">
+            <span class="tag">Computer vision annotation</span>
+            <h3>Image labeling and subject isolation</h3>
+            <p>Experience includes image cutout tasks, with availability for image annotation, object labeling, foreground segmentation, and polygon based boundary review.</p>
+          </article>
+          <article class="project">
+            <span class="tag">Structured data quality</span>
+            <h3>Careful, consistent task completion</h3>
+            <p>Comfortable working from written guidelines, recording concise rationale where requested, checking output consistency, and flagging ambiguous cases instead of guessing.</p>
+          </article>
+        </section>
+        <section class="section">
+          <h2>Additional digital experience</h2>
+          <div class="capability"><h3>Web and systems</h3><p>JavaScript, Python, PHP, WordPress, WooCommerce, and MySQL.</p></div>
+          <div class="capability"><h3>Search and content</h3><p>Technical SEO, Google Search Console, structured content, and metadata.</p></div>
+          <p class="intro">This background supports tool fluency and technical understanding; AI task work is represented separately as project based platform experience.</p>
+        </section>
+      </main>
+    </div>
+    <footer class="closing"><span><strong>Stephen Omondi</strong> · Remote freelance and contract availability</span></footer>
+  </div>
+</body>
+</html>
