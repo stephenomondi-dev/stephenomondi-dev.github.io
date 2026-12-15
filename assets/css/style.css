@@ -118,13 +118,13 @@ img { display: block; max-width: 100%; }
 .ai-chat-panel {
     position: fixed;
     right: max(22px, env(safe-area-inset-right));
-    bottom: calc(154px + env(safe-area-inset-bottom));
+    bottom: max(22px, env(safe-area-inset-bottom));
     z-index: 32;
     display: flex;
     flex-direction: column;
-    width: min(410px, calc(100vw - 32px));
-    height: min(650px, calc(100vh - 178px));
-    height: min(650px, calc(100dvh - 178px));
+    width: min(460px, calc(100vw - 32px));
+    height: min(760px, calc(100vh - 44px));
+    height: min(760px, calc(100dvh - 44px));
     overflow: hidden;
     border: 1px solid rgba(24,32,28,.12);
     border-radius: 22px;
@@ -134,6 +134,7 @@ img { display: block; max-width: 100%; }
     animation: project-card-enter .22s ease both;
 }
 .ai-chat-panel[hidden] { display: none; }
+.ai-chat-widget:has(.ai-chat-panel:not([hidden])) .ai-chat-launcher { display: none; }
 .ai-chat-header { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 19px 21px 15px; background: var(--ink); color: #fff; }
 .ai-chat-kicker { margin: 0 0 3px; color: #9bd2b5; font-size: 10px; font-weight: 850; letter-spacing: .12em; text-transform: uppercase; }
 .ai-chat-header h2 { margin: 0; font-size: 20px; line-height: 1.2; letter-spacing: -.03em; }
@@ -212,7 +213,7 @@ img { display: block; max-width: 100%; }
 .ai-chat-compose button:hover { background: var(--green-dark); }
 .ai-chat-compose button:disabled { opacity: .55; cursor: wait; }
 .ai-chat-compose button svg { transform: rotate(-45deg); }
-@media (max-width: 520px) {
+@media (max-width: 640px) {
     .ai-chat-launcher { right: max(16px, env(safe-area-inset-right)); bottom: calc(84px + env(safe-area-inset-bottom)); width: 52px; min-width: 52px; min-height: 52px; padding: 0; justify-content: center; border-radius: 50%; }
     .ai-chat-launcher-icon { display: none; }
     .ai-chat-mobile-icon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: rgba(255,255,255,.13); color: #a4ddbf; }
