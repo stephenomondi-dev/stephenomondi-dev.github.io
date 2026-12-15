@@ -3,12 +3,12 @@
 
     const menuToggle = document.querySelector('[data-menu-toggle]');
     const nav = document.querySelector('[data-nav]');
-    const header = document.querySelector('[data-header]');
     const year = document.querySelector('[data-year]');
     const scrollTopButton = document.querySelector('[data-scroll-top]');
     const serviceMenus = [...document.querySelectorAll('[data-services-menu]')];
     const desktopNavigation = window.matchMedia('(min-width: 761px)');
-    const portfolioWorkerUrl = document.querySelector('meta[name="portfolio-chat-endpoint"]')?.content.trim() || '';
+    const portfolioWorkerUrl = document.querySelector('meta[name="portfolio-chat-endpoint"]')?.content.trim()
+        || 'https://stephen-portfolio-assistant.stephen-omondi.workers.dev';
     let keyboardNavigation = false;
 
     if (year) year.textContent = String(new Date().getFullYear());
@@ -104,12 +104,18 @@
         serviceMenus.forEach(menu => { if (!menu.contains(event.target)) closeServiceMenu(menu); });
     });
 
-    function updateHeader() {
-        if (header) header.classList.toggle('is-scrolled', window.scrollY > 12);
-        if (scrollTopButton) scrollTopButton.hidden = window.scrollY < 480;
+    if (scrollTopButton && 'IntersectionObserver' in window) {
+        const scrollSentinel = document.createElement('span');
+        scrollSentinel.setAttribute('aria-hidden', 'true');
+        scrollSentinel.style.cssText = 'position:absolute;top:0;left:0;width:1px;height:1px;pointer-events:none';
+        document.body.prepend(scrollSentinel);
+        const scrollObserver = new IntersectionObserver(([entry]) => {
+            scrollTopButton.hidden = entry.isIntersecting;
+        });
+        scrollObserver.observe(scrollSentinel);
+    } else if (scrollTopButton) {
+        scrollTopButton.hidden = false;
     }
-    updateHeader();
-    window.addEventListener('scroll', updateHeader, { passive: true });
 
     if (scrollTopButton) {
         scrollTopButton.addEventListener('click', () => {
@@ -125,8 +131,20 @@
     const workMoreLabel = document.querySelector('[data-work-more-label]');
     const projectFilterStatus = document.querySelector('[data-project-filter-status]');
     const initialProjectCount = 9;
-    let activeCategory = 'all';
-    let showAllProjects = false;
+    const workQuery = new URLSearchParams(window.location.search);
+    const requestedWorkCategory = workQuery.get('work');
+    let activeCategory = filterButtons.some(button => button.dataset.filter === requestedWorkCategory)
+        ? requestedWorkCategory
+        : 'all';
+    let showAllProjects = workQuery.has('project');
+
+    if (activeCategory !== 'all') {
+        filterButtons.forEach(button => {
+            const active = button.dataset.filter === activeCategory;
+            button.classList.toggle('is-active', active);
+            button.setAttribute('aria-pressed', String(active));
+        });
+    }
 
     function renderProjects() {
         const matchingProjects = projects.filter(project =>
@@ -191,6 +209,23 @@
     });
 
     renderProjects();
+
+    const requestedProjectTitle = workQuery.get('project');
+    if (requestedProjectTitle) {
+        const normalizeProjectTitle = value => String(value || '').toLocaleLowerCase()
+            .normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/&amp;/g, 'and')
+            .replace(/&/g, 'and').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+        const requestedProjectKey = normalizeProjectTitle(requestedProjectTitle);
+        const requestedProjectCard = projects.find(card =>
+            normalizeProjectTitle(card.querySelector('h3')?.textContent) === requestedProjectKey
+        );
+        if (requestedProjectCard) {
+            window.requestAnimationFrame(() => {
+                const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                requestedProjectCard.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
+            });
+        }
+    }
 
     const priceFilterButtons = [...document.querySelectorAll('[data-price-filter]')];
     const packageCards = [...document.querySelectorAll('[data-package-grid] [data-price-category]')];
@@ -475,6 +510,8 @@
     const chatInput = document.querySelector('[data-ai-chat-input]');
     const chatSend = document.querySelector('[data-ai-chat-send]');
     const chatStatus = document.querySelector('[data-ai-chat-status]');
+    const chatRateOpen = document.querySelector('[data-ai-chat-rate-open]');
+    const chatFeedbackModal = document.querySelector('[data-ai-chat-feedback-modal]');
     const chatFeedback = document.querySelector('[data-ai-chat-feedback]');
     const chatFeedbackStatus = document.querySelector('[data-ai-chat-feedback-status]');
     const chatFeedbackNote = document.querySelector('[data-ai-chat-feedback-note]');
@@ -489,6 +526,7 @@
     const handoffSummaryText = document.querySelector('[data-ai-chat-handoff-summary]');
     const handoffSummaryInput = document.querySelector('[data-ai-chat-summary-input]');
     const handoffNameInput = document.querySelector('[data-ai-chat-name-input]');
+    const handoffEmailInput = document.querySelector('[data-ai-chat-email-input]');
     const handoffBudgetSelect = document.querySelector('[data-ai-chat-budget-input]');
     const handoffTimelineSelect = document.querySelector('[data-ai-chat-timeline-input]');
     const handoffForm = document.querySelector('[data-ai-chat-handoff-form]');
@@ -496,23 +534,31 @@
     const handoffWhatsAppWrap = document.querySelector('[data-ai-chat-whatsapp-backup-wrap]');
     const handoffWhatsAppLink = document.querySelector('[data-ai-chat-whatsapp-backup]');
     const handoffWhatsAppNote = document.querySelector('[data-ai-chat-whatsapp-backup-note]');
-    const configuredChatEndpoint = document.querySelector('meta[name="portfolio-chat-endpoint"]')?.content.trim() || '';
-    const chatEndpoint = configuredChatEndpoint || 'api/chat.php';
+    const configuredChatEndpoint = document.querySelector('meta[name="portfolio-chat-endpoint"]')?.content.trim()
+        || 'https://stephen-portfolio-assistant.stephen-omondi.workers.dev';
+    const chatEndpoint = configuredChatEndpoint;
 
     if (chatLauncher && chatPanel && chatMessages && chatForm && chatInput && chatSend) {
         const conversation = [];
         let chatBusy = false;
+        let hasSuccessfulAssistantReply = false;
+        let handoffConfirmationPending = false;
+        let feedbackSaved = false;
+        let feedbackNotified = false;
+        let pendingFeedback = null;
+        let hasSubmittedChatRating = (() => {
+            try { return sessionStorage.getItem('portfolio-assistant-rated-v2') === 'true'; }
+            catch { return false; }
+        })();
+        if (chatRateOpen) chatRateOpen.disabled = hasSubmittedChatRating;
         let handoffReturnFocus = null;
         let lastHandoffReason = '';
         let lastHandoffSummary = '';
         let lastServiceInterest = 'Not sure';
-        let handoffSent = (() => {
-            try { return sessionStorage.getItem('portfolio-assistant-handoff-sent') === 'true'; }
-            catch { return false; }
-        })();
+        let handoffSent = false;
         let chatLanguage = 'en';
         let selectedChatRating = 0;
-        const clientProfile = { name: '', budget: '', timeline: '' };
+        const clientProfile = { name: '', email: '', budget: '', timeline: '' };
 
         const chatCopy = {
             en: {
@@ -645,7 +691,7 @@
                 placeholder: sw ? 'Tunaweza kuboresha nini? (si lazima)' : 'Anything we could improve? (optional)',
                 send: sw ? 'Tuma maoni' : 'Send feedback',
                 sending: sw ? 'Inatuma…' : 'Sending…',
-                success: sw ? 'Asante. Maoni yako yamehifadhiwa kwa Stephen kuyapitia.' : 'Thanks. Your feedback is saved for Stephen to review.',
+                success: sw ? 'Asante. Maoni yako yamehifadhiwa na Stephen ametumiwa barua pepe.' : 'Thanks. Your feedback is saved and an email alert was sent to Stephen.',
                 failure: sw ? 'Maoni hayakuweza kuhifadhiwa sasa. Jaribu tena baadaye.' : 'Feedback could not be saved just now. Please try again later.',
                 privacy: sw ? 'Maoni yanamsaidia Stephen kuboresha huduma. Nakala ya mazungumzo haijumuishwi.' : 'Your rating helps Stephen improve the experience. Your chat transcript is not included.'
             };
@@ -662,12 +708,23 @@
             chatFeedback.dataset.failureCopy = copy.failure;
         }
 
-        function maybeAskForRating() {
-            if (!chatFeedback || !chatFeedback.hidden || handoffSent || (handoffOffer && !handoffOffer.hidden) || (handoffWrap && !handoffWrap.hidden)) return;
-            if (conversation.filter(item => item.role === 'user').length < 3) return;
-            try { if (sessionStorage.getItem('portfolio-assistant-rated') === 'true' || sessionStorage.getItem('portfolio-assistant-rating-dismissed') === 'true') return; } catch { /* Optional session preference. */ }
-            chatFeedback.hidden = false;
+        function maybeAskForRating(afterThanks = false) {
+            if (!chatFeedback || !chatFeedbackModal || chatFeedbackModal.open || !hasSuccessfulAssistantReply || (handoffOffer && !handoffOffer.hidden) || (handoffWrap && !handoffWrap.hidden)) return;
+            if (!afterThanks && conversation.filter(item => item.role === 'user').length < 3) return;
+            try {
+                if (hasSubmittedChatRating) return;
+                if (!afterThanks && sessionStorage.getItem('portfolio-assistant-rating-dismissed-v2') === 'true') return;
+            } catch { /* Optional session preference. */ }
+            openFeedbackModal();
         }
+
+        function openFeedbackModal() {
+            if (!chatFeedbackModal || !chatFeedback || !hasSuccessfulAssistantReply || hasSubmittedChatRating || chatFeedbackModal.open) return;
+            chatFeedbackModal.showModal();
+            chatFeedback.querySelector('[data-ai-chat-rating="5"]')?.focus();
+        }
+
+        chatRateOpen?.addEventListener('click', openFeedbackModal);
 
         chatFeedback?.querySelectorAll('[data-ai-chat-rating]').forEach(button => button.addEventListener('click', () => {
             selectedChatRating = Number(button.dataset.aiChatRating) || 0;
@@ -677,32 +734,109 @@
             });
             if (chatFeedbackSubmit) chatFeedbackSubmit.disabled = !selectedChatRating;
         }));
+        if (chatFeedbackSubmit) chatFeedbackSubmit.disabled = false;
         document.querySelector('[data-ai-chat-feedback-dismiss]')?.addEventListener('click', () => {
-            if (chatFeedback) chatFeedback.hidden = true;
-            try { sessionStorage.setItem('portfolio-assistant-rating-dismissed', 'true'); } catch { /* Optional session preference. */ }
+            if (chatFeedbackModal?.open) chatFeedbackModal.close();
+            try { sessionStorage.setItem('portfolio-assistant-rating-dismissed-v2', 'true'); } catch { /* Optional session preference. */ }
         });
+        chatFeedbackModal?.addEventListener('cancel', () => {
+            try { sessionStorage.setItem('portfolio-assistant-rating-dismissed-v2', 'true'); } catch { /* Optional session preference. */ }
+        });
+        chatFeedbackModal?.addEventListener('close', () => chatInput.focus());
         chatFeedback?.addEventListener('submit', async event => {
             event.preventDefault();
-            if (!selectedChatRating || !portfolioWorkerUrl || !chatFeedbackSubmit) return;
+            if (!chatFeedbackSubmit) return;
+            if (!selectedChatRating) {
+                if (chatFeedbackStatus) {
+                    chatFeedbackStatus.textContent = chatLanguage === 'sw' ? 'Chagua alama ya nyota kwanza.' : 'Choose a star rating first.';
+                    chatFeedbackStatus.classList.add('is-error');
+                }
+                chatFeedback.querySelector('[data-ai-chat-rating]')?.focus();
+                return;
+            }
+            const feedbackAccessKey = handoffForm?.querySelector('[name="access_key"]')?.value
+                || document.querySelector('#contact-form [name="access_key"]')?.value
+                || 'c09c8fc6-38cc-4ab6-8894-2ca5124e24b9';
+            if (!portfolioWorkerUrl || !feedbackAccessKey) {
+                if (chatFeedbackStatus) {
+                    chatFeedbackStatus.textContent = chatLanguage === 'sw'
+                        ? 'Maoni hayajawekwa. Tafadhali jaribu tena baadaye.'
+                        : 'Feedback is not configured on this page. Please try again later.';
+                    chatFeedbackStatus.classList.add('is-error');
+                }
+                return;
+            }
+            if (!pendingFeedback) {
+                pendingFeedback = {
+                    rating: selectedChatRating,
+                    comment: chatFeedbackNote?.value.trim().slice(0, 600) || '',
+                    language: chatLanguage,
+                    page: window.location.pathname
+                };
+            }
             chatFeedbackSubmit.disabled = true;
             chatFeedbackSubmit.dataset.submitting = 'true';
             chatFeedbackSubmit.textContent = chatLanguage === 'sw' ? 'Inatuma…' : 'Sending…';
             if (chatFeedbackStatus) { chatFeedbackStatus.textContent = ''; chatFeedbackStatus.classList.remove('is-error'); chatFeedbackStatus.dataset.state = ''; }
+            const feedbackController = new AbortController();
+            const feedbackTimeout = window.setTimeout(() => feedbackController.abort(), 15000);
             try {
-                const response = await fetch(new URL('/lead-relay', portfolioWorkerUrl), {
-                    method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-                    body: JSON.stringify({ type: 'assistant_feedback', rating: selectedChatRating, comment: chatFeedbackNote?.value.trim().slice(0, 600) || '', language: chatLanguage, page: window.location.pathname })
-                });
-                if (!response.ok) throw new Error('Feedback request failed');
+                if (!feedbackSaved) {
+                    const response = await fetch(new URL('/lead-relay', portfolioWorkerUrl), {
+                        method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                        body: JSON.stringify({ type: 'assistant_feedback', ...pendingFeedback }),
+                        signal: feedbackController.signal
+                    });
+                    const result = await response.json().catch(() => null);
+                    if (!response.ok || result?.success !== true) throw new Error(result?.error || 'Feedback could not be saved to Stephen’s workspace.');
+                    feedbackSaved = true;
+                    if (chatFeedbackNote) chatFeedbackNote.disabled = true;
+                    chatFeedback.querySelectorAll('[data-ai-chat-rating]').forEach(button => { button.disabled = true; });
+                }
+
+                if (!feedbackNotified) {
+                    const emailPayload = new FormData();
+                    emailPayload.set('access_key', feedbackAccessKey);
+                    emailPayload.set('subject', `Portfolio AI assistant feedback: ${pendingFeedback.rating}/5`);
+                    emailPayload.set('from_name', 'Portfolio AI Assistant');
+                    emailPayload.set('rating', `${pendingFeedback.rating}/5`);
+                    emailPayload.set('comment', pendingFeedback.comment || 'No optional comment provided.');
+                    emailPayload.set('page', pendingFeedback.page);
+                    emailPayload.set('message', `Rating: ${pendingFeedback.rating}/5\nOptional feedback: ${pendingFeedback.comment || 'No comment provided.'}\nPage: ${pendingFeedback.page}`);
+                    emailPayload.set('botcheck', '');
+                    const emailResponse = await fetch('https://api.web3forms.com/submit', {
+                        method: 'POST', headers: { Accept: 'application/json' }, body: emailPayload, signal: feedbackController.signal
+                    });
+                    const emailResult = await emailResponse.json().catch(() => null);
+                    if (!emailResponse.ok || emailResult?.success !== true) throw new Error(emailResult?.message || 'The feedback was saved, but the email alert could not be sent.');
+                    feedbackNotified = true;
+                }
                 if (chatFeedbackStatus) { chatFeedbackStatus.textContent = chatFeedback.dataset.successCopy; chatFeedbackStatus.dataset.state = 'success'; }
                 if (chatFeedbackNote) chatFeedbackNote.disabled = true;
                 chatFeedback.querySelectorAll('[data-ai-chat-rating]').forEach(button => { button.disabled = true; });
-                try { sessionStorage.setItem('portfolio-assistant-rated', 'true'); } catch { /* Submission already succeeded. */ }
-            } catch {
-                if (chatFeedbackStatus) { chatFeedbackStatus.textContent = chatFeedback.dataset.failureCopy; chatFeedbackStatus.classList.add('is-error'); }
+                hasSubmittedChatRating = true;
+                if (chatRateOpen) chatRateOpen.disabled = true;
+                try { sessionStorage.setItem('portfolio-assistant-rated-v2', 'true'); } catch { /* Submission already succeeded. */ }
+            } catch (error) {
+                if (chatFeedbackStatus) {
+                    chatFeedbackStatus.textContent = feedbackSaved
+                        ? (chatLanguage === 'sw'
+                            ? 'Maoni yamehifadhiwa, lakini arifa ya barua pepe haikutumwa. Bonyeza kujaribu tena.'
+                            : 'Your feedback was saved, but the email alert failed. Press Retry email alert to try again.')
+                        : error?.name === 'AbortError'
+                            ? (chatLanguage === 'sw' ? 'Maoni yanachukua muda mrefu kutumwa. Jaribu tena.' : 'Feedback is taking too long to send. Please try again.')
+                            : error instanceof TypeError
+                                ? chatFeedback.dataset.failureCopy
+                                : error?.message || chatFeedback.dataset.failureCopy;
+                    chatFeedbackStatus.classList.add('is-error');
+                }
+                if (!feedbackSaved) pendingFeedback = null;
             } finally {
+                window.clearTimeout(feedbackTimeout);
                 delete chatFeedbackSubmit.dataset.submitting;
-                chatFeedbackSubmit.textContent = chatLanguage === 'sw' ? 'Tuma maoni' : 'Send feedback';
+                chatFeedbackSubmit.textContent = chatLanguage === 'sw'
+                    ? feedbackSaved && !feedbackNotified ? 'Jaribu arifa ya barua pepe tena' : 'Tuma maoni'
+                    : feedbackSaved && !feedbackNotified ? 'Retry email alert' : 'Send feedback';
                 chatFeedbackSubmit.disabled = !selectedChatRating || chatFeedbackStatus?.dataset.state === 'success';
             }
         });
@@ -718,6 +852,9 @@
             if (handoffNameInput && clientProfile.name && !handoffNameInput.dataset.clientEdited) {
                 handoffNameInput.value = clientProfile.name;
             }
+            if (handoffEmailInput && clientProfile.email && !handoffEmailInput.dataset.clientEdited) {
+                handoffEmailInput.value = clientProfile.email;
+            }
             if (handoffBudgetSelect && clientProfile.budget && !handoffBudgetSelect.dataset.clientEdited) {
                 const knownOption = [...handoffBudgetSelect.options].some(option => option.value === clientProfile.budget);
                 if (knownOption) handoffBudgetSelect.value = clientProfile.budget;
@@ -725,6 +862,15 @@
             if (handoffTimelineSelect && clientProfile.timeline && !handoffTimelineSelect.dataset.clientEdited) {
                 const knownOption = [...handoffTimelineSelect.options].some(option => option.value === clientProfile.timeline);
                 if (knownOption) handoffTimelineSelect.value = clientProfile.timeline;
+            }
+        }
+
+        function captureClientEmail(message) {
+            const match = String(message || '').match(/[A-Z0-9.!#$%&'*+\/=?^_`{|}~-]+@[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?(?:\.[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?)+/i);
+            if (!match || !match[0]) return;
+            clientProfile.email = match[0].slice(0, 254);
+            if (handoffEmailInput && !handoffEmailInput.dataset.clientEdited) {
+                handoffEmailInput.value = clientProfile.email;
             }
         }
 
@@ -738,6 +884,7 @@
         }
 
         handoffNameInput?.addEventListener('input', () => { handoffNameInput.dataset.clientEdited = 'true'; });
+        handoffEmailInput?.addEventListener('input', () => { handoffEmailInput.dataset.clientEdited = 'true'; });
         handoffBudgetSelect?.addEventListener('change', () => { handoffBudgetSelect.dataset.clientEdited = 'true'; });
         handoffTimelineSelect?.addEventListener('change', () => { handoffTimelineSelect.dataset.clientEdited = 'true'; });
 
@@ -763,7 +910,7 @@
             } else {
                 const textNodes = [];
                 const addInline = (parent, text) => {
-                    const pattern = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g;
+                    const pattern = /\[([^\]]+)\]\(([^)\s]+)\)|(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g;
                     let offset = 0;
                     for (const match of text.matchAll(pattern)) {
                         if (match.index > offset) {
@@ -771,14 +918,45 @@
                             parent.appendChild(node);
                             textNodes.push({ node, chars: splitGraphemes(text.slice(offset, match.index)) });
                         }
-                        const token = match[0];
-                        const tag = token.startsWith('**') ? 'strong' : token.startsWith('`') ? 'code' : 'em';
-                        const element = document.createElement(tag);
-                        const node = document.createTextNode('');
-                        element.appendChild(node);
-                        parent.appendChild(element);
-                        textNodes.push({ node, chars: splitGraphemes(token.slice(tag === 'strong' ? 2 : 1, tag === 'strong' ? -2 : -1)) });
-                        offset = match.index + token.length;
+                        if (match[2]) {
+                            let safeUrl;
+                            try {
+                                const parsedUrl = new URL(match[2], window.location.href);
+                                if (['http:', 'https:'].includes(parsedUrl.protocol)) safeUrl = parsedUrl.href;
+                            } catch (_) {}
+                            if (safeUrl) {
+                                const link = document.createElement('a');
+                                link.className = 'ai-chat-inline-link';
+                                link.href = safeUrl;
+                                if (new URL(safeUrl).origin !== window.location.origin) {
+                                    link.target = '_blank';
+                                    link.rel = 'noopener noreferrer';
+                                }
+                                const node = document.createTextNode('');
+                                link.appendChild(node);
+                                parent.appendChild(link);
+                                textNodes.push({ node, chars: splitGraphemes(match[1]) });
+                            } else {
+                                const node = document.createTextNode('');
+                                parent.appendChild(node);
+                                textNodes.push({ node, chars: splitGraphemes(match[0]) });
+                            }
+                        } else {
+                            const token = match[0];
+                            if (token.startsWith('**')) {
+                                const element = document.createElement('strong');
+                                parent.appendChild(element);
+                                addInline(element, token.slice(2, -2));
+                            } else {
+                                const tag = token.startsWith('`') ? 'code' : 'em';
+                                const element = document.createElement(tag);
+                                const node = document.createTextNode('');
+                                element.appendChild(node);
+                                parent.appendChild(element);
+                                textNodes.push({ node, chars: splitGraphemes(token.slice(1, -1)) });
+                            }
+                        }
+                        offset = match.index + match[0].length;
                     }
                     if (offset < text.length || !text.length) {
                         const node = document.createTextNode('');
@@ -790,25 +968,40 @@
                 for (let index = 0; index < lines.length;) {
                     const line = lines[index].trim();
                     if (!line) { index += 1; continue; }
-                    const bullet = line.match(/^[*+•-]\s+(.+)$/);
+                    const bullet = line.match(/^[-*+\u2022]\s+(.+)$/);
                     const numbered = line.match(/^\d+[.)]\s+(.+)$/);
                     if (bullet || numbered) {
                         const list = document.createElement(bullet ? 'ul' : 'ol');
+                        const listStart = index;
                         while (index < lines.length) {
-                            const item = lines[index].trim().match(bullet ? /^\*\s+(.+)$/ : /^\d+[.)]\s+(.+)$/);
+                            const item = lines[index].trim().match(bullet ? /^[-*+\u2022]\s+(.+)$/ : /^\d+[.)]\s+(.+)$/);
                             if (!item) break;
                             const li = document.createElement('li');
                             addInline(li, item[1]);
                             list.appendChild(li);
                             index += 1;
                         }
+                        if (index === listStart) index += 1;
                         bubble.appendChild(list);
                         continue;
                     }
+                    const actionLine = line.replace(/^\*\*(.*)\*\*$/, '$1');
+                    if (/^(?:\[[^\]]+\]\([^)]+\)\s*)+$/.test(actionLine)) {
+                        const actions = document.createElement('div');
+                        actions.className = 'ai-chat-actions';
+                        addInline(actions, actionLine);
+                        actions.querySelectorAll('a').forEach(link => link.classList.add('ai-chat-action-link'));
+                        bubble.appendChild(actions);
+                        index += 1;
+                        continue;
+                    }
                     const heading = line.match(/^#{1,3}\s+(.+)$/);
-                    const paragraph = document.createElement(heading ? 'strong' : 'p');
-                    addInline(paragraph, heading ? heading[1] : line);
-                    bubble.appendChild(paragraph);
+                    const block = heading
+                        ? document.createElement(`h${Math.min(5, heading[0].match(/^#+/)[0].length + 2)}`)
+                        : document.createElement('p');
+                    if (heading) block.className = 'ai-chat-response-heading';
+                    addInline(block, heading ? heading[1] : line);
+                    bubble.appendChild(block);
                     index += 1;
                 }
                 chatMessages.appendChild(bubble);
@@ -821,7 +1014,7 @@
                         let nodeIndex = 0;
                         let charIndex = 0;
                         let shown = 0;
-                        const batch = Math.max(1, Math.ceil(total / 220));
+                        const batch = Math.max(1, Math.ceil(total / 45));
                         const reveal = () => {
                             for (let count = 0; count < batch && nodeIndex < textNodes.length; count += 1) {
                                 const item = textNodes[nodeIndex];
@@ -833,7 +1026,7 @@
                                 if (charIndex >= item.chars.length) { nodeIndex += 1; charIndex = 0; }
                             }
                             chatMessages.scrollTop = chatMessages.scrollHeight;
-                            if (shown < total) window.setTimeout(reveal, 13);
+                            if (shown < total) window.setTimeout(reveal, 8);
                             else resolve();
                         };
                         reveal();
@@ -882,20 +1075,23 @@
                     }
                     closeChat();
                 });
-                bubble.appendChild(document.createElement('br'));
-                bubble.appendChild(link);
+                const actions = bubble.querySelector('.ai-chat-actions') || document.createElement('div');
+                actions.classList.add('ai-chat-actions');
+                link.classList.add('ai-chat-action-link');
+                actions.appendChild(link);
+                if (!actions.parentElement) bubble.appendChild(actions);
             }
             if (role !== 'assistant') chatMessages.appendChild(bubble);
             chatMessages.scrollTop = chatMessages.scrollHeight;
             return animationPromise;
         }
 
-        function resolvePortfolioProject(reference) {
+        let remotePortfolioProjectsPromise;
+        function findPortfolioProject(reference, cards, service = '') {
             if (typeof reference !== 'string' || !reference.trim()) return null;
             const normalize = value => value.toLocaleLowerCase().replace(/&amp;/g, 'and').replace(/&/g, 'and')
                 .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
             const requested = normalize(reference);
-            const cards = [...document.querySelectorAll('.project-card[data-category]')];
             const titled = cards.map(card => ({ card, title: card.querySelector('h3')?.textContent.trim() || '' }))
                 .filter(project => project.title);
             const exact = titled.find(project => normalize(project.title) === requested);
@@ -907,10 +1103,49 @@
                 const titleTerms = new Set(normalize(project.title).split(/\s+/));
                 return terms.every(term => titleTerms.has(term));
             });
-            return matches.length === 1 ? matches[0] : null;
+            if (matches.length === 1) return matches[0];
+            const preferredCategory = {
+                SEO: 'seo', Web: 'web', Motion: 'motion', 'Video editing': 'editing', 'Graphic design': 'graphics'
+            }[service];
+            const serviceMatches = preferredCategory
+                ? matches.filter(project => project.card.dataset.category === preferredCategory)
+                : [];
+            return serviceMatches.length === 1 ? serviceMatches[0] : null;
         }
 
-        function appendMatchCard(match) {
+        async function resolvePortfolioProject(reference, service) {
+            if (typeof reference !== 'string' || !reference.trim()) return null;
+            const localCards = [...document.querySelectorAll('.project-card[data-category]')];
+            const localMatch = findPortfolioProject(reference, localCards, service);
+            if (localMatch) return { ...localMatch, isRemote: false };
+            if (window.location.protocol === 'file:') return null;
+            try {
+                if (!remotePortfolioProjectsPromise) {
+                    remotePortfolioProjectsPromise = (async () => {
+                        const controller = new AbortController();
+                        const timeout = window.setTimeout(() => controller.abort(), 2500);
+                        try {
+                            const response = await fetch(new URL('index.html', document.baseURI), {
+                                headers: { Accept: 'text/html' }, credentials: 'same-origin', signal: controller.signal
+                            });
+                            if (!response.ok) throw new Error('Portfolio project index could not be loaded.');
+                            const parsed = new DOMParser().parseFromString(await response.text(), 'text/html');
+                            return [...parsed.querySelectorAll('.project-card[data-category]')];
+                        } finally {
+                            window.clearTimeout(timeout);
+                        }
+                    })();
+                }
+                const remoteCards = await remotePortfolioProjectsPromise;
+                const remoteMatch = findPortfolioProject(reference, remoteCards, service);
+                return remoteMatch ? { ...remoteMatch, isRemote: true } : null;
+            } catch {
+                remotePortfolioProjectsPromise = null;
+                return null;
+            }
+        }
+
+        async function appendMatchCard(match) {
             if (!match || typeof match !== 'object') return;
             const services = ['SEO', 'Web', 'Motion', 'Video editing', 'Graphic design'];
             if (!services.includes(match.service) || typeof match.approach !== 'string' || !match.approach.trim()) return;
@@ -961,7 +1196,7 @@
             approach.textContent = match.approach.trim().slice(0, 320);
             card.appendChild(approach);
 
-            const matchedProject = resolvePortfolioProject(match.project);
+            const matchedProject = await resolvePortfolioProject(match.project, match.service);
             if (matchedProject) {
                 const sourceImage = matchedProject.card.querySelector('.project-video-trigger img, .project-image img');
                 if (sourceImage) {
@@ -991,6 +1226,7 @@
                     link.href = linkInfo.href;
                     link.textContent = `${linkInfo.label} ↗`;
                     link.addEventListener('click', () => {
+                        if (linkInfo.isRemote) return;
                         if (linkInfo.filter) {
                             const button = filterButtons.find(item => item.dataset.filter === linkInfo.filter);
                             if (button) button.click();
@@ -1019,12 +1255,22 @@
 
             if (matchedProject) {
                 const description = matchedProject.card.querySelector('.project-card-copy p:not(.card-kicker)')?.textContent.trim() || '';
+                const projectUrl = matchedProject.isRemote
+                    ? (() => {
+                        const url = new URL('index.html', document.baseURI);
+                        url.searchParams.set('work', matchedProject.card.dataset.category || 'all');
+                        url.searchParams.set('project', matchedProject.title);
+                        url.hash = 'work';
+                        return url.href;
+                    })()
+                    : matchedProject.card.id ? `#${matchedProject.card.id}` : '#work';
                 addDetail(copy.related, '', {
                     label: matchedProject.title,
-                    href: matchedProject.card.id ? `#${matchedProject.card.id}` : '#work',
+                    href: projectUrl,
                     filter: matchedProject.card.dataset.category,
                     card: matchedProject.card,
-                    description
+                    description,
+                    isRemote: matchedProject.isRemote
                 });
             }
             const hasStartingPrice = priceServices[match.starting_price] === match.service;
@@ -1075,13 +1321,13 @@
 
         function recentChatContext() {
             const selected = [];
-            for (let index = conversation.length - 1; index >= 0 && selected.length < 24; index -= 1) {
+            for (let index = conversation.length - 1; index >= 0 && selected.length < 14; index -= 1) {
                 const candidate = [conversation[index], ...selected];
                 const body = JSON.stringify({ messages: candidate });
                 const byteLength = typeof TextEncoder === 'function'
                     ? new TextEncoder().encode(body).length
                     : body.length * 2;
-                if (selected.length && byteLength > 28000) break;
+                if (selected.length && byteLength > 14000) break;
                 selected.unshift(conversation[index]);
             }
             return selected;
@@ -1089,9 +1335,9 @@
 
         function showHandoffOffer(reason, summary, serviceInterest) {
             if (!handoffOffer || !handoffReasonText) return;
-            if (chatFeedback) chatFeedback.hidden = true;
+            if (chatFeedbackModal?.open) chatFeedbackModal.close();
             handoffSent = false;
-            try { sessionStorage.removeItem('portfolio-assistant-handoff-sent'); } catch { /* Keep the in-page state when storage is unavailable. */ }
+            handoffConfirmationPending = false;
             const handoffSubmitButton = handoffForm?.querySelector('button[type="submit"]');
             if (handoffSubmitButton) {
                 handoffSubmitButton.disabled = false;
@@ -1140,6 +1386,7 @@
 
             handoffOffer.hidden = true;
             conversation.push({ role: 'user', content: message });
+            captureClientEmail(message);
             appendChatMessage('user', message);
             chatInput.value = '';
             if (chatQuickPrompts) chatQuickPrompts.hidden = true;
@@ -1148,9 +1395,51 @@
             chatSend.disabled = true;
             chatInput.disabled = true;
             chatStatus.textContent = chatCopy[chatLanguage].thinking;
+            chatStatus.classList.add('is-thinking');
 
-            const thankedAfterHandoff = handoffSent && /\b(thanks?|thank you|appreciate|asante|shukrani)\b/i.test(message);
-            if (isDirectStephenRequest(message) && !thankedAfterHandoff) {
+            const isStandaloneThanks = /^(?:(?:thank\s*you|thanks?)(?:\s+(?:so\s+much|a\s+lot|very\s+much))?|i appreciate (?:it|that)|much appreciated|cheers|asante(?: sana)?|shukrani)(?:[\s,!.]*)$/i.test(message);
+            const isPositiveAcknowledgement = /^(?:everything looks good(?: to me)?|it all looks good|looks good(?: to me)?|that looks good|sounds good|that works(?: for me)?|perfect|great)(?:[\s,!.]*)$/i.test(message);
+            if (isPositiveAcknowledgement) {
+                handoffConfirmationPending = false;
+                const reply = chatLanguage === 'sw'
+                    ? 'Nafurahi kuona kwamba maelezo yamekusaidia. Ukiwa na swali lingine, niambie tu.'
+                    : 'Glad that looks good to you. If you have another question, just ask.';
+                conversation.push({ role: 'assistant', content: reply });
+                await appendChatMessage('assistant', reply);
+                if (hasSuccessfulAssistantReply) maybeAskForRating(true);
+                chatStatus.textContent = '';
+                chatStatus.classList.remove('is-thinking');
+                chatBusy = false;
+                chatForm.setAttribute('aria-busy', 'false');
+                chatSend.disabled = false;
+                chatInput.disabled = false;
+                if (!chatFeedbackModal?.open) chatInput.focus();
+                return;
+            }
+            if (isStandaloneThanks) {
+                const reply = handoffConfirmationPending
+                    ? (chatLanguage === 'sw'
+                        ? 'Karibu. Stephen amepokea ombi lako la kufuatilia. Niambie ikiwa ungependa msaada mwingine.'
+                        : 'You’re welcome. Stephen has received your follow-up request. Let me know if you need anything else.')
+                    : (chatLanguage === 'sw'
+                        ? 'Karibu! Nafurahi kwamba nimeweza kusaidia. Ukiwa na swali lingine, niambie tu.'
+                        : 'You’re welcome! I’m glad I could help. Feel free to ask if anything else comes up.');
+                handoffConfirmationPending = false;
+                conversation.push({ role: 'assistant', content: reply });
+                await appendChatMessage('assistant', reply);
+                if (hasSuccessfulAssistantReply) maybeAskForRating(true);
+                chatStatus.textContent = '';
+                chatStatus.classList.remove('is-thinking');
+                chatBusy = false;
+                chatForm.setAttribute('aria-busy', 'false');
+                chatSend.disabled = false;
+                chatInput.disabled = false;
+                if (!chatFeedbackModal?.open) chatInput.focus();
+                return;
+            }
+
+            if (handoffConfirmationPending) handoffConfirmationPending = false;
+            if (isDirectStephenRequest(message)) {
                 const reply = chatLanguage === 'sw'
                     ? 'Naweza kusaidia. Nimeandaa muhtasari mfupi kutokana na ulichoeleza. Ukague hapa chini na uchague ikiwa ungependa kumtumia Stephen.'
                     : 'I can help with that. I’ve prepared a short summary from what you’ve shared. Review it below and choose whether you want to send it to Stephen.';
@@ -1165,17 +1454,22 @@
                 return;
             }
 
+            const chatController = new AbortController();
+            const chatTimeout = window.setTimeout(() => chatController.abort(), 12000);
             try {
                 const response = await fetch(chatEndpoint, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-                    body: JSON.stringify({ messages: recentChatContext(), handoff_sent: handoffSent })
+                    body: JSON.stringify({ messages: recentChatContext(), handoff_sent: handoffSent }),
+                    signal: chatController.signal
                 });
                 const data = await response.json();
                 if (!response.ok || !data.success || typeof data.reply !== 'string') {
                     throw new Error(data.error || 'The assistant could not reply just now.');
                 }
 
+                hasSuccessfulAssistantReply = true;
+                if (chatRateOpen && !hasSubmittedChatRating) chatRateOpen.disabled = false;
                 setChatLanguage(data.language);
                 updateClientProfile(data);
                 const contextReply = data.offer_handoff && data.handoff_summary
@@ -1183,21 +1477,41 @@
                     : data.reply;
                 conversation.push({ role: 'assistant', content: contextReply });
                 await appendChatMessage('assistant', data.reply, data.navigate_to || '', data.work_filter || '');
-                appendMatchCard(data.match_card);
+                await appendMatchCard(data.match_card);
                 if (data.offer_handoff) showHandoffOffer(data.handoff_reason, data.handoff_summary, data.service_interest);
                 else maybeAskForRating();
                 chatStatus.textContent = '';
             } catch (error) {
-                const fallbackReply = chatCopy[chatLanguage].fallback;
+                const timedOut = error?.name === 'AbortError' || /timed out/i.test(error?.message || '');
+                const fallbackReply = timedOut
+                    ? (chatLanguage === 'sw'
+                        ? 'Msaidizi anachukua muda mrefu kujibu. Tafadhali jaribu tena au wasiliana na Stephen kupitia WhatsApp.'
+                        : 'The assistant is taking longer than expected. Please try again or reach Stephen on WhatsApp.')
+                    : chatCopy[chatLanguage].fallback;
                 conversation.push({ role: 'assistant', content: fallbackReply });
                 await appendChatMessage('assistant', fallbackReply, 'contact');
-                chatStatus.textContent = '';
+                const fallbackBubble = chatMessages.lastElementChild;
+                if (fallbackBubble?.classList.contains('ai-chat-message-assistant')) {
+                    const whatsappLink = document.createElement('a');
+                    whatsappLink.href = 'https://wa.link/m3hbtd';
+                    whatsappLink.target = '_blank';
+                    whatsappLink.rel = 'noopener noreferrer';
+                    whatsappLink.className = 'ai-chat-action-link';
+                    whatsappLink.textContent = chatLanguage === 'sw' ? 'Wasiliana kupitia WhatsApp' : 'Contact Stephen on WhatsApp';
+                    const actions = fallbackBubble.querySelector('.ai-chat-actions') || document.createElement('div');
+                    actions.classList.add('ai-chat-actions');
+                    actions.appendChild(whatsappLink);
+                    if (!actions.parentElement) fallbackBubble.appendChild(actions);
+                }
             } finally {
+                window.clearTimeout(chatTimeout);
+                chatStatus.textContent = '';
+                chatStatus.classList.remove('is-thinking');
                 chatBusy = false;
                 chatForm.setAttribute('aria-busy', 'false');
                 chatSend.disabled = false;
                 chatInput.disabled = false;
-                chatInput.focus();
+                if (!chatFeedbackModal?.open) chatInput.focus();
             }
         }
 
@@ -1270,7 +1584,8 @@
                 event.preventDefault();
                 if (handoffSent) return;
 
-                const accessKey = document.querySelector('#contact-form [name="access_key"]')?.value;
+                const accessKey = handoffForm.querySelector('[name="access_key"]')?.value
+                    || document.querySelector('#contact-form [name="access_key"]')?.value;
                 if (!accessKey) {
                     handoffStatus.classList.add('is-error');
                     handoffStatus.textContent = chatCopy[chatLanguage].configuration;
@@ -1322,7 +1637,7 @@
                         summary: approvedSummary
                     });
                     handoffSent = true;
-                    try { sessionStorage.setItem('portfolio-assistant-handoff-sent', 'true'); } catch { /* Keep the in-page state when storage is unavailable. */ }
+                    handoffConfirmationPending = true;
                     handoffForm.reset();
                     handoffStatus.textContent = chatCopy[chatLanguage].success;
                     submitButton.textContent = chatCopy[chatLanguage].sent;

@@ -127,6 +127,7 @@
 
     <link rel="icon" type="image/png" sizes="512x512" href="assets/img/favicon.png">
     <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png">
+    <link rel="stylesheet" href="assets/css/ui-polish.css">
 </head>
 <body>
 <div class="page-loader" data-page-loader role="status" aria-label="Loading page"><span class="page-loader-mark" aria-hidden="true"></span><span class="page-loader-name">Stephen Omondi</span><span class="page-loader-caption">Portfolio</span></div>
@@ -1137,6 +1138,7 @@
                     <p class="ai-chat-kicker">Stephen Omondi</p>
                     <h2 id="ai-chat-title" data-ai-chat-title>Portfolio assistant</h2>
                 </div>
+                <button class="ai-chat-rate-button" type="button" data-ai-chat-rate-open aria-haspopup="dialog" disabled>Rate chat</button>
                 <button class="ai-chat-close" type="button" data-ai-chat-close aria-label="Close assistant">×</button>
             </header>
 
@@ -1145,11 +1147,13 @@
             <div class="ai-chat-messages" data-ai-chat-messages role="log" aria-live="polite" aria-relevant="additions text"></div>
             <p class="ai-chat-status" data-ai-chat-status role="status" aria-live="polite"></p>
 
-            <form class="ai-chat-feedback" data-ai-chat-feedback hidden>
+            <dialog class="ai-chat-feedback-dialog" data-ai-chat-feedback-modal aria-labelledby="ai-chat-feedback-title" aria-describedby="ai-chat-feedback-privacy">
+                <form class="ai-chat-feedback" data-ai-chat-feedback>
                 <div class="ai-chat-feedback-heading">
-                    <p data-ai-chat-feedback-title>Was this helpful?</p>
+                    <div><p class="ai-chat-kicker">QUICK FEEDBACK</p><p id="ai-chat-feedback-title" data-ai-chat-feedback-title>Was this helpful?</p></div>
                     <button type="button" class="ai-chat-feedback-dismiss" data-ai-chat-feedback-dismiss aria-label="Dismiss feedback request">×</button>
                 </div>
+                <p class="ai-chat-feedback-prompt">Choose a star rating. Your note is optional.</p>
                 <div class="ai-chat-feedback-rating" role="group" aria-label="Rate the assistant">
                     <button type="button" data-ai-chat-rating="1" aria-label="1 out of 5">&#9733;</button>
                     <button type="button" data-ai-chat-rating="2" aria-label="2 out of 5">&#9733;</button>
@@ -1158,11 +1162,12 @@
                     <button type="button" data-ai-chat-rating="5" aria-label="5 out of 5">&#9733;</button>
                 </div>
                 <label class="sr-only" for="ai-chat-feedback-note" data-ai-chat-feedback-label>Optional note</label>
-                <textarea id="ai-chat-feedback-note" data-ai-chat-feedback-note maxlength="600" rows="2" placeholder="Anything we could improve? (optional)"></textarea>
-                <button type="submit" class="ai-chat-feedback-submit" data-ai-chat-feedback-submit disabled>Send feedback</button>
+                <textarea id="ai-chat-feedback-note" data-ai-chat-feedback-note maxlength="600" rows="3" placeholder="Anything we could improve? (optional)"></textarea>
+                <button type="submit" class="ai-chat-feedback-submit" data-ai-chat-feedback-submit>Send feedback</button>
                 <p class="ai-chat-feedback-status" data-ai-chat-feedback-status role="status" aria-live="polite"></p>
-                <p class="ai-chat-feedback-privacy" data-ai-chat-feedback-privacy>Your rating is saved for Stephen to review. Your chat transcript is not included.</p>
-            </form>
+                    <p class="ai-chat-feedback-privacy" id="ai-chat-feedback-privacy" data-ai-chat-feedback-privacy>Your rating is saved for Stephen to review. Your chat transcript is not included.</p>
+                </form>
+            </dialog>
 
             <div class="ai-chat-handoff-offer" data-ai-chat-handoff hidden>
                 <p data-ai-chat-handoff-reason role="status" aria-live="polite"></p>
@@ -1199,11 +1204,12 @@
                 </div>
                 <p class="ai-chat-handoff-copy" id="ai-chat-handoff-copy" data-ai-chat-modal-copy>Review the summary and share your contact details so Stephen can understand what you need.</p>
                 <form data-ai-chat-handoff-form>
+                    <input type="hidden" name="access_key" value="c09c8fc6-38cc-4ab6-8894-2ca5124e24b9">
                     <label class="ai-chat-summary-label" for="ai-chat-summary"><span data-ai-chat-summary-label>Project summary for Stephen. Edit it if needed.</span>
                         <textarea id="ai-chat-summary" name="project_summary" data-ai-chat-summary-input maxlength="1000" rows="4" required></textarea>
                     </label>
                     <label><span data-ai-chat-name-label>Name</span><input name="name" data-ai-chat-name-input type="text" maxlength="120" autocomplete="name" required></label>
-                    <label><span data-ai-chat-email-label>Email</span><input name="email" type="email" maxlength="254" autocomplete="email" required></label>
+                    <label><span data-ai-chat-email-label>Email</span><input name="email" data-ai-chat-email-input type="email" maxlength="254" autocomplete="email" required></label>
                     <label><span data-ai-chat-whatsapp-label>WhatsApp number, optional</span><input name="whatsapp" type="tel" maxlength="32" autocomplete="tel"></label>
                     <label><span data-ai-chat-budget-label>Project budget in KES or USD</span>
                         <select name="budget" data-ai-chat-budget-input>
@@ -1244,7 +1250,7 @@
         </div>
     </div>
 
-    <script src="assets/js/main.js" defer></script>
-<script src="assets/js/page-entry.js" defer></script>
+    <script src="assets/js/page-entry.js" defer></script>
+<script src="assets/js/main.js" defer></script>
 </body>
 </html>

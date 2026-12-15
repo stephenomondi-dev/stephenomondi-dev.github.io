@@ -20,6 +20,7 @@
             <section class="ai-chat-panel" id="ai-chat-panel" data-ai-chat-panel role="dialog" aria-modal="false" aria-labelledby="ai-chat-title" hidden>
                 <header class="ai-chat-header">
                     <div><p class="ai-chat-kicker">Stephen Omondi</p><h2 id="ai-chat-title" data-ai-chat-title>Portfolio assistant</h2></div>
+                    <button class="ai-chat-rate-button" type="button" data-ai-chat-rate-open aria-haspopup="dialog" disabled>Rate chat</button>
                     <button class="ai-chat-close" type="button" data-ai-chat-close aria-label="Close assistant">&#215;</button>
                 </header>
                 <p class="ai-chat-privacy" data-ai-chat-privacy>An AI service processes your messages. This page keeps a temporary chat copy during your visit. Avoid sharing passwords or payment details. If you request a referral and consent, Stephen receives your contact details and a brief summary of your project request. <a href="privacy.html">Privacy details</a>.</p>
@@ -42,11 +43,33 @@
                     <button type="submit" aria-label="Send message" data-ai-chat-send><svg viewBox="0 0 24 24" width="19" height="19" fill="none" aria-hidden="true"><path d="M4 12h15m0 0-6-6m6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg></button>
                 </form>
             </section>
+            <dialog class="ai-chat-feedback-dialog" data-ai-chat-feedback-modal aria-labelledby="ai-chat-feedback-title" aria-describedby="ai-chat-feedback-privacy">
+                <form class="ai-chat-feedback" data-ai-chat-feedback>
+                    <div class="ai-chat-feedback-heading">
+                        <div><p class="ai-chat-kicker">QUICK FEEDBACK</p><p id="ai-chat-feedback-title" data-ai-chat-feedback-title>Was this helpful?</p></div>
+                        <button type="button" class="ai-chat-feedback-dismiss" data-ai-chat-feedback-dismiss aria-label="Dismiss feedback request">&#215;</button>
+                    </div>
+                    <p class="ai-chat-feedback-prompt">Choose a star rating. Your note is optional.</p>
+                    <div class="ai-chat-feedback-rating" role="group" aria-label="Rate the assistant">
+                        <button type="button" data-ai-chat-rating="1" aria-label="1 out of 5">&#9733;</button>
+                        <button type="button" data-ai-chat-rating="2" aria-label="2 out of 5">&#9733;</button>
+                        <button type="button" data-ai-chat-rating="3" aria-label="3 out of 5">&#9733;</button>
+                        <button type="button" data-ai-chat-rating="4" aria-label="4 out of 5">&#9733;</button>
+                        <button type="button" data-ai-chat-rating="5" aria-label="5 out of 5">&#9733;</button>
+                    </div>
+                    <label class="sr-only" for="ai-chat-feedback-note" data-ai-chat-feedback-label>Optional note</label>
+                    <textarea id="ai-chat-feedback-note" data-ai-chat-feedback-note maxlength="600" rows="3" placeholder="Anything we could improve? (optional)"></textarea>
+                    <button type="submit" class="ai-chat-feedback-submit" data-ai-chat-feedback-submit>Send feedback</button>
+                    <p class="ai-chat-feedback-status" data-ai-chat-feedback-status role="status" aria-live="polite"></p>
+                    <p class="ai-chat-feedback-privacy" id="ai-chat-feedback-privacy" data-ai-chat-feedback-privacy>Your rating is saved for Stephen to review. Your chat transcript is not included.</p>
+                </form>
+            </dialog>
             <div class="ai-chat-handoff-modal" data-ai-chat-handoff-form-wrap hidden>
                 <div class="ai-chat-handoff-dialog" role="dialog" aria-modal="true" aria-labelledby="ai-chat-handoff-title" aria-describedby="ai-chat-handoff-copy">
                     <div class="ai-chat-handoff-heading"><div><p class="ai-chat-kicker" data-ai-chat-personal-kicker>Personal follow up</p><p class="ai-chat-handoff-title" id="ai-chat-handoff-title" data-ai-chat-modal-title>Ask Stephen to follow up</p></div><button class="ai-chat-handoff-close" type="button" data-ai-chat-handoff-close aria-label="Close follow up form">&#215;</button></div>
                     <p class="ai-chat-handoff-copy" id="ai-chat-handoff-copy" data-ai-chat-modal-copy>Review the summary and share your contact details so Stephen can understand what you need.</p>
                     <form data-ai-chat-handoff-form>
+                        <input type="hidden" name="access_key" value="c09c8fc6-38cc-4ab6-8894-2ca5124e24b9">
                         <label class="ai-chat-summary-label" for="ai-chat-summary"><span data-ai-chat-summary-label>Project summary for Stephen. Edit it if needed.</span><textarea id="ai-chat-summary" name="project_summary" data-ai-chat-summary-input maxlength="1000" rows="4" required></textarea></label>
                         <label><span data-ai-chat-name-label>Name</span><input name="name" data-ai-chat-name-input type="text" maxlength="120" autocomplete="name" required></label>
                         <label><span data-ai-chat-email-label>Email</span><input name="email" type="email" maxlength="254" autocomplete="email" required></label>
