@@ -1465,7 +1465,9 @@
                 });
                 const data = await response.json();
                 if (!response.ok || !data.success || typeof data.reply !== 'string') {
-                    throw new Error(data.error || 'The assistant could not reply just now.');
+                    const requestError = new Error(data.error || 'The assistant could not reply just now.');
+                    requestError.code = data.code || (response.status === 429 ? 'rate_limited' : '');
+                    throw requestError;
                 }
 
                 hasSuccessfulAssistantReply = true;
@@ -1483,11 +1485,16 @@
                 chatStatus.textContent = '';
             } catch (error) {
                 const timedOut = error?.name === 'AbortError' || /timed out/i.test(error?.message || '');
-                const fallbackReply = timedOut
+                const rateLimited = ['visitor_rate_limited', 'ai_provider_rate_limited'].includes(error?.code);
+                const fallbackReply = rateLimited
                     ? (chatLanguage === 'sw'
+                        ? 'Msaidizi hapatikani kwa muda mfupi. Tafadhali jaribu tena baada ya muda, au tumia fomu ya mawasiliano au WhatsApp hapa chini.'
+                        : 'The assistant is temporarily unavailable. Please try again shortly, or use the enquiry form or WhatsApp below.')
+                    : timedOut
+                        ? (chatLanguage === 'sw'
                         ? 'Msaidizi anachukua muda mrefu kujibu. Tafadhali jaribu tena au wasiliana na Stephen kupitia WhatsApp.'
                         : 'The assistant is taking longer than expected. Please try again or reach Stephen on WhatsApp.')
-                    : chatCopy[chatLanguage].fallback;
+                        : chatCopy[chatLanguage].fallback;
                 conversation.push({ role: 'assistant', content: fallbackReply });
                 await appendChatMessage('assistant', fallbackReply, 'contact');
                 const fallbackBubble = chatMessages.lastElementChild;
