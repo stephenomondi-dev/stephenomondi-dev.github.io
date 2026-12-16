@@ -82,6 +82,18 @@ Return only a valid JSON object with exactly these fields: reply (string), offer
 PORTFOLIO FACTS:
 ${PORTFOLIO_KNOWLEDGE}`;
 
+const REQUEST_SYSTEM_PROMPT = `You are Stephen Omondi's public portfolio assistant. Help visitors understand his services, work, and listed prices. Be accurate, warm, concise, and useful. Use only the supplied portfolio facts and conversation. Never invent experience, clients, results, prices, timelines, deliverables, or guarantees. If a fact is missing, say so and offer Stephen's follow up only when the visitor asks for him or a concrete decision needs his input.
+
+Reply in the language of the latest message: English or Swahili. Ask at most one useful question at a time. Do not ask for contact details in chat. A handoff offer is not a sent request; say Stephen received it only after successful form submission. Do not offer handoff for thanks or simple acknowledgements.
+
+Return only JSON with exactly: reply, offer_handoff, handoff_reason, handoff_summary, service_interest, navigate_to, work_filter, language, match_card, client_name, client_budget_option, client_timeline. Use plain text with simple Markdown only, no HTML or Markdown links. Finish every sentence and list item.
+
+service_interest: SEO, Web, Motion, Video editing, Graphic design, or Not sure. navigate_to: work, case_study, services, pricing, about, contact, tools, guides, cv, seo_page, web_page, motion_page, graphic_page, ai_data_annotation, website_guide, seo_guide, motion_guide, or empty. work_filter: seo, web, motion, vfx, editing, graphics, archived, all, or empty; use it only with work. Use page destinations that fit the visitor's request.
+
+match_card is null unless a specific recommendation would help. Otherwise use service, approach, project, starting_price. The approach is one or two short factual sentences. project must exactly match a supplied portfolio title or be empty. starting_price must exactly match a listed package or be empty; never infer a custom quote.
+
+Extract a name, budget, or timeline only when the visitor stated it. client_budget_option must be empty or exactly one of: Under KES 25,000; KES 25,000 to 75,000; KES 75,000 to 150,000; KES 150,000 or more; Under USD 200; USD 200 to 600; USD 600 to 1,200; USD 1,200 or more. Do not convert currencies. client_timeline must be empty or exactly: Within two weeks; Within one month; Within three months; More than three months; Flexible. For handoff, provide a concise factual summary in the visitor's language and an understandable reason for Stephen.`;
+
 function allowedOrigins(env) {
     return (env.ALLOWED_ORIGINS || '')
         .split(',')
@@ -92,6 +104,32 @@ function allowedOrigins(env) {
 function originIsAllowed(origin, allowed) {
     if (allowed.includes(origin)) return true;
     return /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(origin);
+}
+
+function relevantPortfolioFacts(messages) {
+    const query = messages.filter(message => message.role === 'user').slice(-3).map(message => message.content).join(' ').toLowerCase();
+    const stopWords = new Set(['the', 'and', 'for', 'are', 'you', 'what', 'how', 'can', 'with', 'does', 'about', 'please', 'tell', 'from', 'that', 'this', 'have', 'your', 'his', 'her', 'price', 'prices']);
+    const terms = [...new Set(query.match(/[a-z0-9]+/g) || [])].filter(term => term.length > 2 && !stopWords.has(term));
+    const chunks = PORTFOLIO_KNOWLEDGE.split(/\n\s*\n/).map(text => text.trim()).filter(Boolean);
+    const ranked = chunks.map((text, index) => ({
+        text,
+        index,
+        score: terms.reduce((score, term) => score + (text.toLowerCase().includes(term) ? 1 : 0), 0)
+    })).sort((a, b) => b.score - a.score || a.index - b.index);
+
+    const selected = [];
+    let size = 0;
+    const add = chunk => {
+        if (!chunk || selected.includes(chunk) || selected.length >= 6 || size + chunk.length > 4200) return;
+        selected.push(chunk);
+        size += chunk.length;
+    };
+    add(chunks[0]);
+    for (const chunk of ranked) {
+        if (!terms.length && selected.length >= 4) break;
+        if (chunk.score > 0 || !terms.length) add(chunk.text);
+    }
+    return selected.join('\n\n');
 }
 
 function jsonResponse(payload, status, origin, allowed) {
@@ -205,7 +243,7 @@ async function relayPortfolioLead(request, env, origin, allowed) {
         source: body.type === 'referral' ? 'Portfolio AI referral' : 'Portfolio enquiry'
     };
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 7000);
+    const timeout = setTimeout(() => controller.abort(), 12000);
     try {
         const response = await fetch(env.COMMAND_CENTER_WEBHOOK_URL, {
             method: 'POST',
@@ -224,6 +262,43 @@ async function relayPortfolioLead(request, env, origin, allowed) {
     } finally {
         clearTimeout(timeout);
     }
+}
+
+async function relayPortfolioActivity(request, env, origin, allowed) {
+    if (request.method !== 'POST') return jsonResponse({ success: false, error: 'Use POST to record site activity.' }, 405, origin, allowed);
+    if (!env.COMMAND_CENTER_WEBHOOK_URL || !env.COMMAND_CENTER_WEBHOOK_SECRET) {
+        return jsonResponse({ success: false, error: 'Site activity is not configured.' }, 503, origin, allowed);
+    }
+    const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+    if (!allowRate(`activity:${ip}`, Date.now())) return jsonResponse({ success: false, error: 'Activity limit reached.' }, 429, origin, allowed);
+    let body;
+    try { body = await request.json(); } catch { body = null; }
+    const eventType = body?.event_type;
+    const page = cleanText(body?.page, 180);
+    if (!['page_view', 'assistant_open', 'assistant_used'].includes(eventType)) {
+        return jsonResponse({ success: false, error: 'Unsupported activity event.' }, 400, origin, allowed);
+    }
+    if (!/^\/[A-Za-z0-9._/-]*$/.test(page) || page.includes('..')) {
+        return jsonResponse({ success: false, error: 'Invalid page path.' }, 400, origin, allowed);
+    }
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12000);
+    try {
+        const response = await fetch(env.COMMAND_CENTER_WEBHOOK_URL, {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${env.COMMAND_CENTER_WEBHOOK_SECRET}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ type: 'portfolio_activity', event_type: eventType, page }),
+            signal: controller.signal
+        });
+        if (!response.ok) {
+            console.error('Owner activity relay failed with status', response.status);
+            return jsonResponse({ success: false, error: 'Activity could not be saved.' }, 502, origin, allowed);
+        }
+        return jsonResponse({ success: true }, 202, origin, allowed);
+    } catch (error) {
+        console.error('Owner activity relay failed', error?.name || 'network error');
+        return jsonResponse({ success: false, error: 'Activity service is temporarily unavailable.' }, 502, origin, allowed);
+    } finally { clearTimeout(timeout); }
 }
 
 export default {
@@ -255,6 +330,9 @@ export default {
         if (new URL(request.url).pathname === '/lead-relay') {
             return relayPortfolioLead(request, env, origin, allowed);
         }
+        if (new URL(request.url).pathname === '/activity') {
+            return relayPortfolioActivity(request, env, origin, allowed);
+        }
         if (request.method !== 'POST') {
             return jsonResponse({ success: false, error: 'Use POST to send a message.' }, 405, origin, allowed);
         }
@@ -266,7 +344,11 @@ export default {
 
         const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
         if (!allowRate(ip, Date.now())) {
-            return jsonResponse({ success: false, error: 'Please wait a little before sending another message.' }, 429, origin, allowed);
+            return jsonResponse({
+                success: false,
+                code: 'visitor_rate_limited',
+                error: 'This chat has received several messages recently. Please wait a few minutes and try again.'
+            }, 429, origin, allowed);
         }
 
         let body;
@@ -282,12 +364,12 @@ export default {
         const handoffSent = body.handoff_sent === true;
         const messages = [];
         let characterCount = 0;
-        for (const message of body.messages.slice(-24)) {
+        for (const message of body.messages.slice(-8)) {
             if (!message || !['user', 'assistant'].includes(message.role)) continue;
             const content = cleanText(message.content, 1800);
             if (!content) continue;
             characterCount += new TextEncoder().encode(content).length;
-            if (characterCount > 18000) break;
+            if (characterCount > 9000) break;
             messages.push({ role: message.role, content });
         }
         if (!messages.length || messages.at(-1).role !== 'user') {
@@ -301,6 +383,7 @@ export default {
         const timeout = setTimeout(() => controller.abort(), 10000);
         let providerResponse;
         let providerData;
+        let providerError = null;
         try {
             providerResponse = await fetch('https://api.groq.com/openai/v1/chat/completions', {
                 method: 'POST',
@@ -312,18 +395,35 @@ export default {
                     model: 'openai/gpt-oss-120b',
                     messages: [{
                         role: 'system',
-                        content: SYSTEM_PROMPT + (handoffSent
+                        content: REQUEST_SYSTEM_PROMPT + '\n\nRelevant portfolio facts:\n' + relevantPortfolioFacts(messages) + (handoffSent
                             ? '\n\nHANDOFF STATE: The visitor has already submitted a follow up request successfully. If they say thanks or refer to being connected, acknowledge them warmly and confirm Stephen received their request without showing another form. If they again directly ask to speak with Stephen or ask to connect them, treat that as a new explicit request and offer the consent form again.'
                             : '\n\nHANDOFF STATE: No follow up request has been submitted in this chat. Offering a handoff only prepares the review and consent form. Never say Stephen was contacted or the client was connected unless the form is submitted successfully.')
                     }, ...messages],
                     temperature: 0.25,
                     reasoning_effort: 'low',
-                    max_completion_tokens: 900,
+                    max_completion_tokens: 450,
                     response_format: { type: 'json_object' }
                 }),
                 signal: controller.signal
             });
             if (providerResponse.ok) providerData = await providerResponse.json();
+            else {
+                const errorPayload = await providerResponse.clone().json().catch(() => null);
+                providerError = errorPayload?.error && typeof errorPayload.error === 'object'
+                    ? {
+                        type: cleanText(errorPayload.error.type, 80),
+                        code: cleanText(errorPayload.error.code, 80)
+                    }
+                    : null;
+                console.error('Portfolio assistant upstream request failed', JSON.stringify({
+                    status: providerResponse.status,
+                    type: providerError?.type || '',
+                    code: providerError?.code || '',
+                    remainingTokens: providerResponse.headers.get('x-ratelimit-remaining-tokens') || '',
+                    tokenReset: providerResponse.headers.get('x-ratelimit-reset-tokens') || '',
+                    retryAfter: providerResponse.headers.get('retry-after') || ''
+                }));
+            }
         } catch (error) {
             const timedOut = error?.name === 'AbortError';
             return jsonResponse({
@@ -338,7 +438,13 @@ export default {
 
         if (!providerResponse.ok) {
             const status = providerResponse.status === 429 ? 429 : 502;
-            return jsonResponse({ success: false, error: status === 429 ? 'The assistant is busy right now. Please try again shortly.' : 'The assistant could not reply just now. Please use the enquiry form.' }, status, origin, allowed);
+            return jsonResponse({
+                success: false,
+                code: status === 429 ? 'ai_provider_rate_limited' : 'ai_provider_error',
+                error: status === 429
+                    ? 'The assistant is temporarily unavailable. Please try again shortly.'
+                    : 'The assistant could not reply just now. Please use the enquiry form.'
+            }, status, origin, allowed);
         }
 
         let assistantData;

@@ -26,6 +26,28 @@
         }).catch(() => console.warn('Private lead sync is unavailable. The enquiry email was still submitted.'));
     }
 
+    function trackPortfolioActivity(eventType) {
+        if (!portfolioWorkerUrl || !['page_view', 'assistant_open', 'assistant_used'].includes(eventType)) return;
+        const page = window.location.pathname || '/';
+        const storageKey = `portfolio-activity:${eventType}`;
+        try {
+            if (sessionStorage.getItem(storageKey) === 'sent') return;
+            sessionStorage.setItem(storageKey, 'sent');
+        } catch { /* The event still sends if session storage is unavailable. */ }
+        fetch(new URL('/activity', portfolioWorkerUrl), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({ event_type: eventType, page }),
+            keepalive: true
+        }).then(response => {
+            if (!response.ok) throw new Error('Activity relay did not complete.');
+        }).catch(() => {
+            try { sessionStorage.removeItem(storageKey); } catch { /* Optional retry marker. */ }
+        });
+    }
+
+    trackPortfolioActivity('page_view');
+
     function closeServiceMenu(menu, restoreFocus = false) {
         const trigger = menu.querySelector('[data-services-trigger]');
         const panel = menu.querySelector('[data-services-dropdown]');
@@ -550,7 +572,14 @@
             try { return sessionStorage.getItem('portfolio-assistant-rated-v2') === 'true'; }
             catch { return false; }
         })();
-        if (chatRateOpen) chatRateOpen.disabled = hasSubmittedChatRating;
+        if (chatRateOpen) {
+            chatRateOpen.disabled = hasSubmittedChatRating;
+            if (hasSubmittedChatRating) {
+                chatRateOpen.textContent = 'Rated';
+                chatRateOpen.title = 'Thank you. You have already rated this chat in this tab.';
+                chatRateOpen.setAttribute('aria-label', 'You have already rated this chat');
+            }
+        }
         let handoffReturnFocus = null;
         let lastHandoffReason = '';
         let lastHandoffSummary = '';
@@ -719,7 +748,7 @@
         }
 
         function openFeedbackModal() {
-            if (!chatFeedbackModal || !chatFeedback || !hasSuccessfulAssistantReply || hasSubmittedChatRating || chatFeedbackModal.open) return;
+            if (!chatFeedbackModal || !chatFeedback || hasSubmittedChatRating || chatFeedbackModal.open) return;
             chatFeedbackModal.showModal();
             chatFeedback.querySelector('[data-ai-chat-rating="5"]')?.focus();
         }
@@ -734,7 +763,7 @@
             });
             if (chatFeedbackSubmit) chatFeedbackSubmit.disabled = !selectedChatRating;
         }));
-        if (chatFeedbackSubmit) chatFeedbackSubmit.disabled = false;
+        if (chatFeedbackSubmit) chatFeedbackSubmit.disabled = true;
         document.querySelector('[data-ai-chat-feedback-dismiss]')?.addEventListener('click', () => {
             if (chatFeedbackModal?.open) chatFeedbackModal.close();
             try { sessionStorage.setItem('portfolio-assistant-rating-dismissed-v2', 'true'); } catch { /* Optional session preference. */ }
@@ -815,7 +844,12 @@
                 if (chatFeedbackNote) chatFeedbackNote.disabled = true;
                 chatFeedback.querySelectorAll('[data-ai-chat-rating]').forEach(button => { button.disabled = true; });
                 hasSubmittedChatRating = true;
-                if (chatRateOpen) chatRateOpen.disabled = true;
+                if (chatRateOpen) {
+                    chatRateOpen.disabled = true;
+                    chatRateOpen.textContent = 'Rated';
+                    chatRateOpen.title = 'Thank you for rating this chat.';
+                    chatRateOpen.setAttribute('aria-label', 'You have rated this chat');
+                }
                 try { sessionStorage.setItem('portfolio-assistant-rated-v2', 'true'); } catch { /* Submission already succeeded. */ }
             } catch (error) {
                 if (chatFeedbackStatus) {
@@ -1296,6 +1330,7 @@
         function openChat() {
             chatPanel.hidden = false;
             chatLauncher.setAttribute('aria-expanded', 'true');
+            trackPortfolioActivity('assistant_open');
             if (!conversation.length) {
                 const welcome = 'Hi, I’m Stephen’s portfolio assistant. I can help you explore services, projects, and pricing, or shape an idea into a useful brief. No twenty question quiz, promise. If you like, tell me what I should call you as we chat. What are you working on? ✨';
                 conversation.push({ role: 'assistant', content: welcome });
@@ -1321,13 +1356,13 @@
 
         function recentChatContext() {
             const selected = [];
-            for (let index = conversation.length - 1; index >= 0 && selected.length < 14; index -= 1) {
+            for (let index = conversation.length - 1; index >= 0 && selected.length < 8; index -= 1) {
                 const candidate = [conversation[index], ...selected];
                 const body = JSON.stringify({ messages: candidate });
                 const byteLength = typeof TextEncoder === 'function'
                     ? new TextEncoder().encode(body).length
                     : body.length * 2;
-                if (selected.length && byteLength > 14000) break;
+                if (selected.length && byteLength > 7500) break;
                 selected.unshift(conversation[index]);
             }
             return selected;
@@ -1384,6 +1419,7 @@
                 return;
             }
 
+            trackPortfolioActivity('assistant_used');
             handoffOffer.hidden = true;
             conversation.push({ role: 'user', content: message });
             captureClientEmail(message);

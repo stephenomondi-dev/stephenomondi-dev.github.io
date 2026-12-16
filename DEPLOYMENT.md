@@ -8,6 +8,16 @@ The assistant cannot connect when `index.html` is opened directly as a `file://`
 
 The homepage is plain HTML and can be hosted on a static host without PHP. The AI still needs a private endpoint somewhere, because the Groq key must not be exposed in browser JavaScript. This project now includes a Cloudflare Worker endpoint in `worker/index.js` for that purpose. It can run separately from the site host.
 
+## Changing the production site URL
+
+The single source of truth for the public site origin is `site-url.txt`. Keep it as an HTTPS origin only, with no trailing slash or path. Before uploading after a domain change, edit that one line and run this from the portfolio root in PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\update-site-url.ps1
+```
+
+The script updates matching URLs in page canonicals, Open Graph metadata, JSON-LD, the sitemap, `robots.txt`, assistant references, and the Worker CORS configuration. Preview its changes first with `-WhatIf` if desired. Upload the updated portfolio files afterward. If the public domain changed, also deploy the updated Worker and configure permanent old-to-new page redirects, verify both domains in Search Console, submit the new sitemap, and use Change of Address. A hosting change that keeps the same public domain does not require a Search Console Change of Address.
+
 ## Deploying the assistant endpoint
 
 1. Install Wrangler and sign in to the Cloudflare account that will host the endpoint.
