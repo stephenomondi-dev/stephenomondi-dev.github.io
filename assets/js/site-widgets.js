@@ -20,10 +20,21 @@
             <section class="ai-chat-panel" id="ai-chat-panel" data-ai-chat-panel role="dialog" aria-modal="false" aria-labelledby="ai-chat-title" hidden>
                 <header class="ai-chat-header">
                     <div><p class="ai-chat-kicker">Stephen Omondi</p><h2 id="ai-chat-title" data-ai-chat-title>Portfolio assistant</h2></div>
-                    <button class="ai-chat-rate-button" type="button" data-ai-chat-rate-open aria-haspopup="dialog" disabled>Rate chat</button>
                     <button class="ai-chat-close" type="button" data-ai-chat-close aria-label="Close assistant">&#215;</button>
                 </header>
-                <p class="ai-chat-privacy" data-ai-chat-privacy>An AI service processes your messages. This page keeps a temporary chat copy during your visit. Avoid sharing passwords or payment details. If you request a referral and consent, Stephen receives your contact details and a brief summary of your project request. <a href="privacy.html">Privacy details</a>.</p>
+                <nav class="ai-chat-controls" data-ai-chat-controls aria-label="Chat controls">
+                    <button class="ai-chat-rate-button" type="button" data-ai-chat-rate-open aria-haspopup="dialog" disabled>Rate chat</button>
+                    <button class="ai-chat-history-button" type="button" data-ai-chat-new>New chat</button>
+                    <button class="ai-chat-history-button" type="button" data-ai-chat-history-toggle aria-expanded="false" aria-controls="ai-chat-history">History</button>
+                    <span class="ai-chat-storage-label" data-ai-chat-storage-label>Saved on this device</span>
+                </nav>
+                <p class="ai-chat-privacy" data-ai-chat-privacy>An AI service processes your messages. Chat history is saved in this browser on this device. Anyone using this browser profile may see it; delete it in History. Avoid sharing passwords or payment details. If you request a referral and consent, Stephen receives your contact details and a brief summary of your project request. <a href="privacy.html">Privacy details</a>.</p>
+                <section class="ai-chat-history" data-ai-chat-history id="ai-chat-history" aria-label="Chat history" hidden>
+                    <div class="ai-chat-history-heading"><p data-ai-chat-history-title>Saved on this device</p><button type="button" data-ai-chat-history-clear>Delete all</button></div>
+                    <p class="ai-chat-history-storage-status" data-ai-chat-history-storage-status hidden role="status"></p>
+                    <p class="ai-chat-history-empty" data-ai-chat-history-empty hidden>No saved chats yet.</p>
+                    <div class="ai-chat-history-list" data-ai-chat-history-list></div>
+                </section>
                 <div class="ai-chat-messages" data-ai-chat-messages role="log" aria-live="polite" aria-relevant="additions text"></div>
                 <p class="ai-chat-status" data-ai-chat-status role="status" aria-live="polite"></p>
                 <div class="ai-chat-handoff-offer" data-ai-chat-handoff hidden>
@@ -43,6 +54,11 @@
                     <button type="submit" aria-label="Send message" data-ai-chat-send><svg viewBox="0 0 24 24" width="19" height="19" fill="none" aria-hidden="true"><path d="M4 12h15m0 0-6-6m6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg></button>
                 </form>
             </section>
+            <aside class="ai-chat-feedback-nudge" data-ai-chat-feedback-nudge hidden role="status" aria-live="polite">
+                <span data-ai-chat-feedback-nudge-copy>Before you go, was this chat helpful?</span>
+                <button type="button" data-ai-chat-feedback-nudge-rate>Share feedback</button>
+                <button type="button" data-ai-chat-feedback-nudge-dismiss aria-label="Dismiss feedback invitation">Maybe later</button>
+            </aside>
             <dialog class="ai-chat-feedback-dialog" data-ai-chat-feedback-modal aria-labelledby="ai-chat-feedback-title" aria-describedby="ai-chat-feedback-privacy">
                 <form class="ai-chat-feedback" data-ai-chat-feedback>
                     <div class="ai-chat-feedback-heading">
@@ -63,6 +79,14 @@
                     <p class="ai-chat-feedback-status" data-ai-chat-feedback-status role="status" aria-live="polite"></p>
                     <p class="ai-chat-feedback-privacy" id="ai-chat-feedback-privacy" data-ai-chat-feedback-privacy>Your rating is saved for Stephen to review. Your chat transcript is not included.</p>
                 </form>
+            </dialog>
+            <dialog class="ai-chat-confirm-dialog" data-ai-chat-confirm-modal aria-labelledby="ai-chat-confirm-title" aria-describedby="ai-chat-confirm-message">
+                <div class="ai-chat-confirm-content">
+                    <p class="ai-chat-kicker" data-ai-chat-confirm-kicker>CHAT HISTORY</p>
+                    <h2 id="ai-chat-confirm-title" data-ai-chat-confirm-title>Start a new chat?</h2>
+                    <p id="ai-chat-confirm-message" data-ai-chat-confirm-message>Your current chat will stay saved in your history.</p>
+                    <div class="ai-chat-confirm-actions"><button type="button" data-ai-chat-confirm-cancel>Cancel</button><button type="button" data-ai-chat-confirm-accept>Start new chat</button></div>
+                </div>
             </dialog>
             <div class="ai-chat-handoff-modal" data-ai-chat-handoff-form-wrap hidden>
                 <div class="ai-chat-handoff-dialog" role="dialog" aria-modal="true" aria-labelledby="ai-chat-handoff-title" aria-describedby="ai-chat-handoff-copy">

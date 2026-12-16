@@ -566,6 +566,19 @@
     const chatFeedbackStatus = document.querySelector('[data-ai-chat-feedback-status]');
     const chatFeedbackNote = document.querySelector('[data-ai-chat-feedback-note]');
     const chatFeedbackSubmit = document.querySelector('[data-ai-chat-feedback-submit]');
+    const chatFeedbackNudge = document.querySelector('[data-ai-chat-feedback-nudge]');
+    const chatNewButton = document.querySelector('[data-ai-chat-new]');
+    const chatHistoryToggle = document.querySelector('[data-ai-chat-history-toggle]');
+    const chatHistoryPanel = document.querySelector('[data-ai-chat-history]');
+    const chatHistoryList = document.querySelector('[data-ai-chat-history-list]');
+    const chatHistoryEmpty = document.querySelector('[data-ai-chat-history-empty]');
+    const chatHistoryClear = document.querySelector('[data-ai-chat-history-clear]');
+    const chatHistoryStorageStatus = document.querySelector('[data-ai-chat-history-storage-status]');
+    const chatConfirmModal = document.querySelector('[data-ai-chat-confirm-modal]');
+    const chatConfirmTitle = document.querySelector('[data-ai-chat-confirm-title]');
+    const chatConfirmMessage = document.querySelector('[data-ai-chat-confirm-message]');
+    const chatConfirmCancel = document.querySelector('[data-ai-chat-confirm-cancel]');
+    const chatConfirmAccept = document.querySelector('[data-ai-chat-confirm-accept]');
     const chatQuickPrompts = document.querySelector('[data-ai-chat-quick]');
     const handoffOffer = document.querySelector('[data-ai-chat-handoff]');
     const handoffReasonText = document.querySelector('[data-ai-chat-handoff-reason]');
@@ -589,25 +602,21 @@
     const chatEndpoint = configuredChatEndpoint;
 
     if (chatLauncher && chatPanel && chatMessages && chatForm && chatInput && chatSend) {
-        const conversation = [];
+        let conversation = [];
+        let historyMessages = [];
+        let activeChatId = '';
+        let chatHistory = readChatHistory();
+        let chatHistoryStorageError = false;
+        let pendingChatAction = null;
+        let pendingDeleteChatId = '';
+        let confirmationReturnFocus = null;
         let chatBusy = false;
         let hasSuccessfulAssistantReply = false;
         let handoffConfirmationPending = false;
         let feedbackSaved = false;
         let feedbackNotified = false;
         let pendingFeedback = null;
-        let hasSubmittedChatRating = (() => {
-            try { return sessionStorage.getItem('portfolio-assistant-rated-v2') === 'true'; }
-            catch { return false; }
-        })();
-        if (chatRateOpen) {
-            chatRateOpen.disabled = hasSubmittedChatRating;
-            if (hasSubmittedChatRating) {
-                chatRateOpen.textContent = 'Rated';
-                chatRateOpen.title = 'Thank you. You have already rated this chat in this tab.';
-                chatRateOpen.setAttribute('aria-label', 'You have already rated this chat');
-            }
-        }
+        let hasSubmittedChatRating = false;
         let handoffReturnFocus = null;
         let lastHandoffReason = '';
         let lastHandoffSummary = '';
@@ -616,6 +625,25 @@
         let chatLanguage = 'en';
         let selectedChatRating = 0;
         const clientProfile = { name: '', email: '', budget: '', timeline: '' };
+
+        function syncChatRatingButton() {
+            if (!chatRateOpen) return;
+            const rated = hasSubmittedChatRating;
+            chatRateOpen.disabled = !hasSuccessfulAssistantReply || rated;
+            chatRateOpen.textContent = rated
+                ? (chatLanguage === 'sw' ? 'Imekadiriwa' : 'Rated')
+                : (chatLanguage === 'sw' ? 'Kadiria mazungumzo' : 'Rate chat');
+            chatRateOpen.title = rated ? 'Thank you for rating this conversation.' : 'Rate this conversation';
+            chatRateOpen.setAttribute('aria-label', rated ? 'You have rated this conversation' : 'Rate this conversation');
+        }
+
+        function chatWasRated(chatId) {
+            if (!chatId) return false;
+            try { return sessionStorage.getItem(`portfolio-assistant-rated-v2:${chatId}`) === 'true'; }
+            catch { return false; }
+        }
+
+        syncChatRatingButton();
 
         const chatCopy = {
             en: {
@@ -640,7 +668,7 @@
                 placeholder: 'Ask about services, projects, or pricing', sendMessage: 'Send message', thinking: 'Thinking…',
                 fallback: 'I could not reach the assistant just now. You can still contact Stephen through the project enquiry form below.',
                 launcher: 'Ask about my work', title: 'Portfolio assistant', close: 'Close assistant', closeForm: 'Close follow up form',
-                privacy: 'An AI service processes your messages. This page keeps a temporary chat copy during your visit. Avoid sharing passwords or payment details. If you request a referral and consent, Stephen receives your contact details and a brief summary of your project request.',
+                privacy: 'An AI service processes your messages. Chat history is saved in this browser on this device. Anyone using this browser profile may see it; delete it in History. Avoid sharing passwords or payment details. If you request a referral and consent, Stephen receives your contact details and a brief summary of your project request.',
                 whatsappDraft: 'Open WhatsApp draft', whatsappDraftNote: 'Choose Stephen’s chat, review the message, and send it yourself.',
                 whatsappDraftIntro: 'Hi Stephen, I submitted a project request through your portfolio. Here is the summary you can follow up on:'
             },
@@ -666,16 +694,249 @@
                 placeholder: 'Uliza kuhusu huduma, miradi, au bei', sendMessage: 'Tuma ujumbe', thinking: 'Nafikiria…',
                 fallback: 'Siwezi kuunganishwa na msaidizi kwa sasa. Bado unaweza kuwasiliana na Stephen kupitia fomu ya maulizo ya mradi.',
                 launcher: 'Uliza kuhusu kazi yangu', title: 'Msaidizi wa portfolio', close: 'Funga msaidizi', closeForm: 'Funga fomu ya ufuatiliaji',
-                privacy: 'Ujumbe wako huchakatwa na huduma ya AI. Nakala ya mazungumzo huhifadhiwa kwa muda wakati wa ziara yako. Usishiriki manenosiri au taarifa za malipo. Ukiomba ufuatiliaji na kuridhia, Stephen atapokea maelezo yako ya mawasiliano na muhtasari wa ombi lako la mradi.',
+                privacy: 'Ujumbe wako huchakatwa na huduma ya AI. Historia huhifadhiwa kwenye kivinjari hiki na kifaa hiki. Mtu mwingine akitumia wasifu huu wa kivinjari anaweza kuiona; ifute kwenye Historia. Usishiriki manenosiri au taarifa za malipo. Ukiomba ufuatiliaji na kuridhia, Stephen atapokea maelezo yako ya mawasiliano na muhtasari wa ombi lako la mradi.',
                 whatsappDraft: 'Fungua rasimu ya WhatsApp', whatsappDraftNote: 'Chagua mazungumzo ya Stephen, kagua ujumbe, kisha utume mwenyewe.',
                 whatsappDraftIntro: 'Habari Stephen, nimewasilisha ombi la mradi kupitia portfolio yako. Huu hapa muhtasari wa ombi langu:'
             }
         };
 
+        function readChatHistory() {
+            try {
+                const saved = JSON.parse(localStorage.getItem('portfolio-assistant-chat-history-v1') || '[]');
+                return Array.isArray(saved) ? saved
+                    .filter(chat => chat && typeof chat.id === 'string' && Array.isArray(chat.messages))
+                    .slice(0, 8)
+                    .map(chat => ({
+                        id: chat.id.slice(0, 100),
+                        title: typeof chat.title === 'string' ? chat.title.slice(0, 100) : '',
+                        updatedAt: Number(chat.updatedAt) || 0,
+                        language: chat.language === 'sw' ? 'sw' : 'en',
+                        hasSuccessfulAssistantReply: typeof chat.hasSuccessfulAssistantReply === 'boolean' ? chat.hasSuccessfulAssistantReply : chat.messages.some((item, index) => item && item.role === 'assistant' && index > 0),
+                        messages: chat.messages.filter(item => item && ['user', 'assistant'].includes(item.role) && typeof item.content === 'string')
+                            .slice(-60).map(item => ({ role: item.role, content: item.content.slice(0, 1800), navigate_to: typeof item.navigate_to === 'string' ? item.navigate_to : '', work_filter: typeof item.work_filter === 'string' ? item.work_filter : '' }))
+                    })) : [];
+            } catch { return []; }
+        }
+
+        function persistChatHistory() {
+            try {
+                localStorage.setItem('portfolio-assistant-chat-history-v1', JSON.stringify(chatHistory.slice(0, 8)));
+                chatHistoryStorageError = false;
+            } catch { chatHistoryStorageError = true; }
+            if (chatHistoryStorageStatus) {
+                chatHistoryStorageStatus.hidden = !chatHistoryStorageError;
+                chatHistoryStorageStatus.textContent = chatLanguage === 'sw'
+                    ? 'Historia haiwezi kuhifadhiwa kwenye kifaa hiki. Mazungumzo yatapatikana hadi ufunge ukurasa huu.'
+                    : 'History could not be saved on this device. Chats will be available only until you leave this page.';
+            }
+            return !chatHistoryStorageError;
+        }
+
+        function updateChatHistoryLanguage() {
+            const sw = chatLanguage === 'sw';
+            if (chatNewButton) chatNewButton.textContent = sw ? 'Mazungumzo mapya' : 'New chat';
+            if (chatHistoryToggle) chatHistoryToggle.textContent = sw ? 'Historia' : 'History';
+            if (chatHistoryClear) chatHistoryClear.textContent = sw ? 'Futa zote' : 'Delete all';
+            const storageLabel = document.querySelector('[data-ai-chat-storage-label]');
+            if (storageLabel) storageLabel.textContent = sw ? 'Imehifadhiwa kwenye kifaa hiki' : 'Saved on this device';
+            const title = document.querySelector('[data-ai-chat-history-title]');
+            if (title) title.textContent = sw ? 'Zimehifadhiwa kwenye kifaa hiki' : 'Saved on this device';
+            if (chatHistoryEmpty) chatHistoryEmpty.textContent = sw ? 'Bado hakuna mazungumzo yaliyohifadhiwa.' : 'No saved chats yet.';
+            if (chatHistoryStorageStatus) {
+                chatHistoryStorageStatus.hidden = !chatHistoryStorageError;
+                chatHistoryStorageStatus.textContent = sw
+                    ? 'Historia haiwezi kuhifadhiwa kwenye kifaa hiki. Mazungumzo yatapatikana hadi ufunge ukurasa huu.'
+                    : 'History could not be saved on this device. Chats will be available only until you leave this page.';
+            }
+            const kicker = document.querySelector('[data-ai-chat-confirm-kicker]');
+            if (kicker) kicker.textContent = sw ? 'HISTORIA YA MAZUNGUMZO' : 'CHAT HISTORY';
+            chatHistoryToggle?.setAttribute('aria-label', sw ? 'Fungua au funga historia ya mazungumzo' : 'Show or hide chat history');
+            document.querySelector('[data-ai-chat-controls]')?.setAttribute('aria-label', sw ? 'Vidhibiti vya mazungumzo' : 'Chat controls');
+        }
+
+        function renderChatHistory() {
+            if (!chatHistoryList) return;
+            chatHistoryList.replaceChildren();
+            const sw = chatLanguage === 'sw';
+            const chats = [...chatHistory].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+            if (chatHistoryEmpty) chatHistoryEmpty.hidden = chats.length > 0;
+            if (chatHistoryClear) chatHistoryClear.disabled = chats.length === 0;
+            for (const savedChat of chats) {
+                const row = document.createElement('div');
+                row.className = 'ai-chat-history-item';
+                const open = document.createElement('button');
+                open.type = 'button';
+                open.className = 'ai-chat-history-open';
+                const title = document.createElement('strong');
+                title.textContent = savedChat.title || (sw ? 'Mazungumzo' : 'Chat');
+                const details = document.createElement('span');
+                const date = savedChat.updatedAt ? new Date(savedChat.updatedAt) : null;
+                details.textContent = date && !Number.isNaN(date.valueOf())
+                    ? `${date.toLocaleDateString(sw ? 'sw-KE' : undefined)} · ${savedChat.messages?.filter(item => item.role === 'user').length || 0} ${sw ? 'ujumbe' : 'messages'}`
+                    : `${savedChat.messages?.filter(item => item.role === 'user').length || 0} ${sw ? 'ujumbe' : 'messages'}`;
+                open.append(title, details);
+                open.addEventListener('click', () => restoreChat(savedChat.id));
+                const remove = document.createElement('button');
+                remove.type = 'button';
+                remove.className = 'ai-chat-history-delete';
+                remove.textContent = sw ? 'Futa' : 'Delete';
+                remove.setAttribute('aria-label', `${sw ? 'Futa' : 'Delete'}: ${savedChat.title || (sw ? 'mazungumzo' : 'chat')}`);
+                remove.addEventListener('click', () => requestChatConfirmation('delete', savedChat.id));
+                row.append(open, remove);
+                chatHistoryList.appendChild(row);
+            }
+        }
+
+        function positionChatHistory() {
+            if (!chatHistoryPanel) return;
+            const headerHeight = chatPanel.querySelector('.ai-chat-header')?.offsetHeight || 0;
+            const controlsHeight = chatPanel.querySelector('.ai-chat-controls')?.offsetHeight || 0;
+            const privacyHeight = chatPanel.querySelector('.ai-chat-privacy')?.offsetHeight || 0;
+            const composeHeight = chatForm.offsetHeight || 0;
+            const promptsHeight = chatQuickPrompts && !chatQuickPrompts.hidden ? chatQuickPrompts.offsetHeight : 0;
+            chatHistoryPanel.style.top = `${headerHeight + controlsHeight + privacyHeight}px`;
+            chatHistoryPanel.style.bottom = `${composeHeight + promptsHeight + 12}px`;
+        }
+
+        function requestChatConfirmation(action, chatId = '') {
+            if (chatBusy || !chatConfirmModal || chatConfirmModal.open) return;
+            pendingChatAction = action;
+            pendingDeleteChatId = chatId;
+            confirmationReturnFocus = document.activeElement;
+            const sw = chatLanguage === 'sw';
+            const selectedChat = chatHistory.find(chat => chat.id === chatId);
+            const selectedTitle = selectedChat?.title || (sw ? 'mazungumzo haya' : 'this chat');
+            const savedCount = chatHistory.length;
+            const copy = {
+                new: sw
+                    ? ['Anza mazungumzo mapya?', chatHistoryStorageError ? 'Historia hii haikuweza kuhifadhiwa. Ujumbe wake utapotea ukianza mazungumzo mapya.' : 'Mazungumzo haya yataendelea kuhifadhiwa kwenye historia yako ya kifaa hiki.', 'Anza upya']
+                    : ['Start a new chat?', chatHistoryStorageError ? 'This chat could not be saved. Its messages will be cleared when you start a new one.' : 'This chat will remain saved in history on this device.', 'Start new chat'],
+                delete: sw
+                    ? [`Futa “${selectedTitle}”?`, 'Mazungumzo haya yataondolewa kwenye historia ya kifaa hiki.', 'Futa mazungumzo']
+                    : [`Delete “${selectedTitle}”?`, 'This chat will be removed from history on this device.', 'Delete chat'],
+                clear: sw
+                    ? ['Futa historia yote?', `Mazungumzo yote ${savedCount} yaliyohifadhiwa kwenye kifaa hiki yataondolewa. Huwezi kutendua hatua hii.`, 'Futa historia yote']
+                    : ['Delete all chat history?', `All ${savedCount} saved chats on this device will be removed. This cannot be undone.`, 'Delete all']
+            }[action];
+            if (!copy) return;
+            if (chatConfirmTitle) chatConfirmTitle.textContent = copy[0];
+            if (chatConfirmMessage) chatConfirmMessage.textContent = copy[1];
+            if (chatConfirmAccept) {
+                chatConfirmAccept.textContent = copy[2];
+                chatConfirmAccept.classList.toggle('is-destructive', action !== 'new');
+            }
+            if (chatConfirmCancel) chatConfirmCancel.textContent = sw ? 'Ghairi' : 'Cancel';
+            chatConfirmModal.showModal();
+            chatConfirmCancel?.focus();
+        }
+
+        function startFreshChat() {
+            activeChatId = '';
+            conversation = [];
+            historyMessages = [];
+            hasSuccessfulAssistantReply = false;
+            hasSubmittedChatRating = false;
+            resetFeedbackForNewChat();
+            handoffConfirmationPending = false;
+            handoffSent = false;
+            handoffOffer.hidden = true;
+            handoffWrap.hidden = true;
+            document.body.classList.remove('ai-handoff-open');
+            handoffWhatsAppWrap.hidden = true;
+            handoffForm?.reset();
+            const handoffSubmit = handoffForm?.querySelector('button[type="submit"]');
+            if (handoffSubmit) {
+                handoffSubmit.disabled = false;
+                handoffSubmit.textContent = chatCopy[chatLanguage].send;
+            }
+            if (handoffStatus) { handoffStatus.textContent = ''; handoffStatus.classList.remove('is-error'); }
+            lastHandoffReason = '';
+            lastHandoffSummary = '';
+            lastServiceInterest = 'Not sure';
+            chatMessages.replaceChildren();
+            chatInput.value = '';
+            chatStatus.textContent = '';
+            if (chatHistoryPanel) chatHistoryPanel.hidden = true;
+            if (chatHistoryToggle) chatHistoryToggle.setAttribute('aria-expanded', 'false');
+            if (chatFeedbackNudge) chatFeedbackNudge.hidden = true;
+            if (chatQuickPrompts) chatQuickPrompts.hidden = false;
+            Object.assign(clientProfile, { name: '', email: '', budget: '', timeline: '' });
+            syncChatRatingButton();
+            const welcome = chatLanguage === 'sw'
+                ? 'Habari, mimi ni msaidizi wa portfolio ya Stephen. Naweza kukusaidia kuchunguza huduma, kazi na bei, au kupanga wazo lako kuwa muhtasari mzuri. Unafanyia kazi nini?'
+                : 'Hi, I’m Stephen’s portfolio assistant. I can help you explore services, projects, and pricing, or shape an idea into a useful brief. What are you working on?';
+            conversation.push({ role: 'assistant', content: welcome });
+            historyMessages.push({ role: 'assistant', content: welcome });
+            appendChatMessage('assistant', welcome, '', '', false, false);
+            chatInput.focus();
+        }
+
+        function restoreChat(chatId) {
+            if (chatBusy) return;
+            const savedChat = chatHistory.find(chat => chat.id === chatId);
+            if (!savedChat) return;
+            activeChatId = savedChat.id;
+            hasSubmittedChatRating = chatWasRated(activeChatId);
+            if (!hasSubmittedChatRating) resetFeedbackForNewChat();
+            historyMessages = savedChat.messages.filter(item => ['user', 'assistant'].includes(item.role) && typeof item.content === 'string')
+                .map(item => ({ role: item.role, content: item.content, navigate_to: item.navigate_to || '', work_filter: item.work_filter || '' }));
+            conversation = historyMessages.map(item => ({ role: item.role, content: item.content }));
+            hasSuccessfulAssistantReply = savedChat.hasSuccessfulAssistantReply === true;
+            handoffConfirmationPending = false;
+            handoffSent = false;
+            handoffOffer.hidden = true;
+            handoffWrap.hidden = true;
+            document.body.classList.remove('ai-handoff-open');
+            handoffWhatsAppWrap.hidden = true;
+            handoffForm?.reset();
+            const handoffSubmit = handoffForm?.querySelector('button[type="submit"]');
+            if (handoffSubmit) {
+                handoffSubmit.disabled = false;
+                handoffSubmit.textContent = chatCopy[chatLanguage].send;
+            }
+            if (handoffStatus) { handoffStatus.textContent = ''; handoffStatus.classList.remove('is-error'); }
+            lastHandoffReason = '';
+            lastHandoffSummary = '';
+            lastServiceInterest = 'Not sure';
+            handoffConfirmationPending = false;
+            Object.assign(clientProfile, { name: '', email: '', budget: '', timeline: '' });
+            chatMessages.replaceChildren();
+            if (chatHistoryPanel) chatHistoryPanel.hidden = true;
+            if (chatHistoryToggle) chatHistoryToggle.setAttribute('aria-expanded', 'false');
+            chatPanel.hidden = false;
+            chatLauncher.setAttribute('aria-expanded', 'true');
+            syncChatRatingButton();
+            setChatLanguage(savedChat.language || 'en');
+            for (const item of historyMessages) appendChatMessage(item.role, item.content, item.navigate_to, item.work_filter, true, false);
+            if (chatQuickPrompts) chatQuickPrompts.hidden = historyMessages.some(item => item.role === 'user');
+            chatInput.focus();
+        }
+
+        function applyPendingChatAction() {
+            const action = pendingChatAction;
+            pendingChatAction = null;
+            if (action === 'new') {
+                startFreshChat();
+            } else if (action === 'delete') {
+                chatHistory = chatHistory.filter(chat => chat.id !== pendingDeleteChatId);
+                persistChatHistory();
+                if (activeChatId === pendingDeleteChatId) startFreshChat();
+                renderChatHistory();
+            } else if (action === 'clear') {
+                chatHistory = [];
+                persistChatHistory();
+                startFreshChat();
+                renderChatHistory();
+            }
+            pendingDeleteChatId = '';
+        }
+
         function setChatLanguage(language) {
             chatLanguage = language === 'sw' ? 'sw' : 'en';
+            syncChatRatingButton();
             const copy = chatCopy[chatLanguage];
             updateFeedbackLanguage();
+            updateChatHistoryLanguage();
             chatPanel.lang = chatLanguage;
             chatInput.placeholder = copy.placeholder;
             chatSend.setAttribute('aria-label', copy.sendMessage);
@@ -765,14 +1026,48 @@
             chatFeedback.dataset.failureCopy = copy.failure;
         }
 
-        function maybeAskForRating(afterThanks = false) {
+        function resetFeedbackForNewChat() {
+            feedbackSaved = false;
+            feedbackNotified = false;
+            pendingFeedback = null;
+            selectedChatRating = 0;
+            chatFeedback?.reset();
+            if (chatFeedbackNote) chatFeedbackNote.disabled = false;
+            chatFeedback?.querySelectorAll('[data-ai-chat-rating]').forEach(button => {
+                button.disabled = false;
+                button.classList.remove('is-selected');
+                button.setAttribute('aria-pressed', 'false');
+            });
+            if (chatFeedbackStatus) {
+                chatFeedbackStatus.textContent = '';
+                chatFeedbackStatus.classList.remove('is-error');
+                delete chatFeedbackStatus.dataset.state;
+            }
+            if (chatFeedbackSubmit) chatFeedbackSubmit.disabled = true;
+            updateFeedbackLanguage();
+        }
+
+        function maybeAskForRating(explicitWrapUp = false) {
             if (!chatFeedback || !chatFeedbackModal || chatFeedbackModal.open || !hasSuccessfulAssistantReply || (handoffOffer && !handoffOffer.hidden) || (handoffWrap && !handoffWrap.hidden)) return;
-            if (!afterThanks && conversation.filter(item => item.role === 'user').length < 3) return;
             try {
                 if (hasSubmittedChatRating) return;
-                if (!afterThanks && sessionStorage.getItem('portfolio-assistant-rating-dismissed-v2') === 'true') return;
+                if (!explicitWrapUp && sessionStorage.getItem('portfolio-assistant-rating-dismissed-v2') === 'true') return;
+                if (sessionStorage.getItem('portfolio-assistant-rating-nudge-shown-v1') === 'true' && (!explicitWrapUp || chatPanel.hidden)) return;
             } catch { /* Optional session preference. */ }
-            openFeedbackModal();
+            if (explicitWrapUp && !chatPanel.hidden) {
+                openFeedbackModal();
+                return;
+            }
+            if (!chatPanel.hidden || !chatFeedbackNudge) return;
+            try { sessionStorage.setItem('portfolio-assistant-rating-nudge-shown-v1', 'true'); } catch { /* Optional session preference. */ }
+            chatFeedbackNudge.hidden = false;
+            const sw = chatLanguage === 'sw';
+            const copy = chatFeedbackNudge.querySelector('[data-ai-chat-feedback-nudge-copy]');
+            const rate = chatFeedbackNudge.querySelector('[data-ai-chat-feedback-nudge-rate]');
+            const dismiss = chatFeedbackNudge.querySelector('[data-ai-chat-feedback-nudge-dismiss]');
+            if (copy) copy.textContent = sw ? 'Kabla hujaondoka, mazungumzo haya yalikusaidia?' : 'Before you go, was this chat helpful?';
+            if (rate) rate.textContent = sw ? 'Toa maoni' : 'Share feedback';
+            if (dismiss) dismiss.textContent = sw ? 'Labda baadaye' : 'Maybe later';
         }
 
         function openFeedbackModal() {
@@ -782,6 +1077,14 @@
         }
 
         chatRateOpen?.addEventListener('click', openFeedbackModal);
+        chatFeedbackNudge?.querySelector('[data-ai-chat-feedback-nudge-rate]')?.addEventListener('click', () => {
+            chatFeedbackNudge.hidden = true;
+            openFeedbackModal();
+        });
+        chatFeedbackNudge?.querySelector('[data-ai-chat-feedback-nudge-dismiss]')?.addEventListener('click', () => {
+            chatFeedbackNudge.hidden = true;
+            try { sessionStorage.setItem('portfolio-assistant-rating-dismissed-v2', 'true'); } catch { /* Optional session preference. */ }
+        });
 
         chatFeedback?.querySelectorAll('[data-ai-chat-rating]').forEach(button => button.addEventListener('click', () => {
             selectedChatRating = Number(button.dataset.aiChatRating) || 0;
@@ -872,13 +1175,8 @@
                 if (chatFeedbackNote) chatFeedbackNote.disabled = true;
                 chatFeedback.querySelectorAll('[data-ai-chat-rating]').forEach(button => { button.disabled = true; });
                 hasSubmittedChatRating = true;
-                if (chatRateOpen) {
-                    chatRateOpen.disabled = true;
-                    chatRateOpen.textContent = 'Rated';
-                    chatRateOpen.title = 'Thank you for rating this chat.';
-                    chatRateOpen.setAttribute('aria-label', 'You have rated this chat');
-                }
-                try { sessionStorage.setItem('portfolio-assistant-rated-v2', 'true'); } catch { /* Submission already succeeded. */ }
+                syncChatRatingButton();
+                try { if (activeChatId) sessionStorage.setItem(`portfolio-assistant-rated-v2:${activeChatId}`, 'true'); } catch { /* Submission already succeeded. */ }
             } catch (error) {
                 if (chatFeedbackStatus) {
                     chatFeedbackStatus.textContent = feedbackSaved
@@ -954,7 +1252,28 @@
             ? Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(value), part => part.segment)
             : Array.from(value);
 
-        function appendChatMessage(role, content, navigateTo = '', workFilter = '') {
+        function persistCurrentChat() {
+            if (!historyMessages.some(item => item.role === 'user')) return;
+            if (!activeChatId) activeChatId = typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : `chat-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+            const firstUserMessage = historyMessages.find(item => item.role === 'user')?.content || '';
+            const savedChat = {
+                id: activeChatId,
+                title: firstUserMessage.replace(/\s+/g, ' ').trim().slice(0, 72) || (chatLanguage === 'sw' ? 'Mazungumzo mapya' : 'New chat'),
+                updatedAt: Date.now(),
+                language: chatLanguage,
+                hasSuccessfulAssistantReply,
+                messages: historyMessages.slice(-60).map(item => ({ role: item.role, content: item.content.slice(0, 1800), navigate_to: item.navigate_to || '', work_filter: item.work_filter || '' }))
+            };
+            chatHistory = [savedChat, ...chatHistory.filter(item => item.id !== activeChatId)].slice(0, 8);
+            if (!persistChatHistory()) {
+                chatStatus.textContent = chatLanguage === 'sw'
+                    ? 'Historia haikuweza kuhifadhiwa kwenye kifaa hiki. Bado unaweza kuendelea na mazungumzo.'
+                    : 'Chat history could not be saved on this device. You can keep chatting.';
+            }
+            renderChatHistory();
+        }
+
+        function appendChatMessage(role, content, navigateTo = '', workFilter = '', instant = false, recordHistory = true) {
             content = String(content || '')
                 .replace(/&lt;br\s*\/?&gt;|<br\s*\/?>/gi, '\n')
                 .replace(/&lt;\/p\s*&gt;|<\/p\s*>/gi, '\n\n')
@@ -964,6 +1283,10 @@
                 .replace(/<[^>]*>|&lt;\/?[a-z][^&]*?&gt;/gi, '')
                 .replace(/^\s*(?:[-*+•]|\d+[.)])\s*$/gm, '')
                 .replace(/^\s*\|\s*(?:\|\s*)+$/gm, '');
+            if (recordHistory) {
+                historyMessages.push({ role: role === 'user' ? 'user' : 'assistant', content, navigate_to: navigateTo || '', work_filter: workFilter || '' });
+                persistCurrentChat();
+            }
             const bubble = document.createElement('div');
             bubble.className = `ai-chat-message ai-chat-message-${role}`;
             let animationPromise = Promise.resolve();
@@ -1069,7 +1392,7 @@
                 chatMessages.appendChild(bubble);
                 chatMessages.scrollTop = chatMessages.scrollHeight;
                 const total = textNodes.reduce((sum, item) => sum + item.chars.length, 0);
-                if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || total < 2) {
+                if (instant || window.matchMedia('(prefers-reduced-motion: reduce)').matches || total < 2) {
                     textNodes.forEach(item => { item.node.textContent = item.chars.join(''); });
                 } else {
                     animationPromise = new Promise(resolve => {
@@ -1114,7 +1437,7 @@
                 seo_guide: ['guide-technical-seo-kenya.html', chatLanguage === 'sw' ? 'Soma mwongozo wa SEO ya kiufundi' : 'Read the technical SEO guide'],
                 motion_guide: ['guide-motion-explainers-b2b.html', chatLanguage === 'sw' ? 'Soma mwongozo wa motion explainers' : 'Read the motion explainer guide']
             };
-            if (role === 'assistant' && sectionTargets[navigateTo]) {
+            if (role === 'assistant' && Object.prototype.hasOwnProperty.call(sectionTargets, navigateTo)) {
                 const [target] = sectionTargets[navigateTo];
                 const filterLabels = {
                     all: 'All work', seo: 'SEO projects', web: 'Web projects', motion: 'Motion work',
@@ -1358,6 +1681,7 @@
         function openChat() {
             chatPanel.hidden = false;
             chatLauncher.setAttribute('aria-expanded', 'true');
+            if (chatFeedbackNudge) chatFeedbackNudge.hidden = true;
             if (!conversation.length) {
                 const welcome = 'Hi, I’m Stephen’s portfolio assistant. I can help you explore services, projects, and pricing, or shape an idea into a useful brief. No twenty question quiz, promise. If you like, tell me what I should call you as we chat. What are you working on? ✨';
                 conversation.push({ role: 'assistant', content: welcome });
@@ -1370,6 +1694,7 @@
             chatPanel.hidden = true;
             chatLauncher.setAttribute('aria-expanded', 'false');
             chatLauncher.focus();
+            if (!chatBusy) maybeAskForRating();
         }
 
         function closeHandoffModal() {
@@ -1441,6 +1766,10 @@
         async function sendChatMessage(rawMessage) {
             const message = rawMessage.trim();
             if (!message || chatBusy) return;
+            if (chatHistoryPanel && !chatHistoryPanel.hidden) {
+                chatHistoryPanel.hidden = true;
+                chatHistoryToggle?.setAttribute('aria-expanded', 'false');
+            }
             if (window.location.protocol === 'file:') {
                 chatStatus.textContent = 'The assistant cannot connect when this file is opened directly. Open the portfolio through localhost or its hosted web address.';
                 return;
@@ -1459,16 +1788,34 @@
             chatStatus.textContent = chatCopy[chatLanguage].thinking;
             chatStatus.classList.add('is-thinking');
 
-            const isStandaloneThanks = /^(?:(?:thank\s*you|thanks?)(?:\s+(?:so\s+much|a\s+lot|very\s+much))?|i appreciate (?:it|that)|much appreciated|cheers|asante(?: sana)?|shukrani)(?:[\s,!.]*)$/i.test(message);
-            const isPositiveAcknowledgement = /^(?:everything looks good(?: to me)?|it all looks good|looks good(?: to me)?|that looks good|sounds good|that works(?: for me)?|perfect|great)(?:[\s,!.]*)$/i.test(message);
+            const acknowledgementText = message.replace(/[*_`~]/g, '').replace(/\s+/g, ' ').trim();
+            const isStandaloneThanks = /^(?:(?:(?:okay|ok|cool|great|nice|awesome|perfect|alright|all right|good|all good|looks good|sounds good|that works|lovely|brilliant|got it|understood|sawa|that helps|that makes sense|makes sense|that(?:'s| is) helpful)[\s,!.]*){0,3})(?:(?:thank\s*you|thanks?)(?:\s+(?:so\s+much|a\s+lot|very\s+much|again|for (?:that|this|the help|your help|helping me|the info(?:rmation)?|explaining(?: that)?|your explanation|the answer|your answer|answering(?: that)?)))?|i appreciate (?:it|that)|much appreciated|cheers|asante(?: sana)?|shukrani)(?:[\s,!.]*)$/i.test(acknowledgementText);
+            const isPositiveAcknowledgement = /^(?:everything looks good(?: to me)?|it all looks good|looks good(?: to me)?|that looks good|sounds good|that works(?: for me)?|perfect|all set|i(?:'m| am) all set|great|cool|nice|awesome|okay|ok|alright|all right|got it|understood|makes sense|that makes sense|that helps|that's helpful|that is helpful|helpful)(?:[\s,!.]*)$/i.test(acknowledgementText);
+            const isClearSatisfaction = /^(?:everything looks good(?: to me)?|it all looks good|looks good(?: to me)?|that looks good|that works(?: for me)?|perfect|all set|i(?:'m| am) all set)(?:[\s,!.]*)$/i.test(acknowledgementText);
+            const isSimpleDecline = /^(?:no(?:[,\s]+thanks?)?|no thank you|not now|maybe later|not at the moment|i(?:'m| am) all set|i(?:'m| am) good)(?:[\s,!.]*)$/i.test(acknowledgementText);
             if (isPositiveAcknowledgement) {
                 handoffConfirmationPending = false;
                 const reply = chatLanguage === 'sw'
-                    ? 'Nafurahi kuona kwamba maelezo yamekusaidia. Ukiwa na swali lingine, niambie tu.'
-                    : 'Glad that looks good to you. If you have another question, just ask.';
+                    ? 'Nafurahi kwamba maelezo yamekusaidia. Ukiwa na swali lingine, niambie tu.'
+                    : 'Glad that helped. If another question comes up, just ask.';
                 conversation.push({ role: 'assistant', content: reply });
                 await appendChatMessage('assistant', reply);
-                if (hasSuccessfulAssistantReply) maybeAskForRating(true);
+                chatStatus.textContent = '';
+                chatStatus.classList.remove('is-thinking');
+                chatBusy = false;
+                chatForm.setAttribute('aria-busy', 'false');
+                chatSend.disabled = false;
+                chatInput.disabled = false;
+                if (!chatFeedbackModal?.open) chatInput.focus();
+                if (isClearSatisfaction) maybeAskForRating(true);
+                return;
+            }
+            if (isSimpleDecline) {
+                const reply = chatLanguage === 'sw'
+                    ? 'Sawa kabisa. Ukihitaji msaada baadaye, niambie tu.'
+                    : 'No problem. If you need help later, just let me know.';
+                conversation.push({ role: 'assistant', content: reply });
+                await appendChatMessage('assistant', reply);
                 chatStatus.textContent = '';
                 chatStatus.classList.remove('is-thinking');
                 chatBusy = false;
@@ -1489,7 +1836,6 @@
                 handoffConfirmationPending = false;
                 conversation.push({ role: 'assistant', content: reply });
                 await appendChatMessage('assistant', reply);
-                if (hasSuccessfulAssistantReply) maybeAskForRating(true);
                 chatStatus.textContent = '';
                 chatStatus.classList.remove('is-thinking');
                 chatBusy = false;
@@ -1497,6 +1843,7 @@
                 chatSend.disabled = false;
                 chatInput.disabled = false;
                 if (!chatFeedbackModal?.open) chatInput.focus();
+                maybeAskForRating(true);
                 return;
             }
 
@@ -1533,7 +1880,7 @@
                 }
 
                 hasSuccessfulAssistantReply = true;
-                if (chatRateOpen && !hasSubmittedChatRating) chatRateOpen.disabled = false;
+                syncChatRatingButton();
                 setChatLanguage(data.language);
                 updateClientProfile(data);
                 const contextReply = data.offer_handoff && data.handoff_summary
@@ -1543,7 +1890,7 @@
                 await appendChatMessage('assistant', data.reply, data.navigate_to || '', data.work_filter || '');
                 await appendMatchCard(data.match_card);
                 if (data.offer_handoff) showHandoffOffer(data.handoff_reason, data.handoff_summary, data.service_interest);
-                else maybeAskForRating();
+                else if (data.conversation_complete === true) maybeAskForRating(true);
                 chatStatus.textContent = '';
             } catch (error) {
                 const timedOut = error?.name === 'AbortError' || /timed out/i.test(error?.message || '');
@@ -1580,15 +1927,65 @@
                 chatForm.setAttribute('aria-busy', 'false');
                 chatSend.disabled = false;
                 chatInput.disabled = false;
+                if (chatPanel.hidden) maybeAskForRating();
                 if (!chatFeedbackModal?.open) chatInput.focus();
             }
         }
 
+        updateChatHistoryLanguage();
+        renderChatHistory();
         chatLauncher.addEventListener('click', () => {
             if (chatPanel.hidden) openChat();
             else closeChat();
         });
         if (chatClose) chatClose.addEventListener('click', closeChat);
+        chatNewButton?.addEventListener('click', () => {
+            if (chatBusy) return;
+            if (historyMessages.some(item => item.role === 'user')) requestChatConfirmation('new');
+            else startFreshChat();
+        });
+        chatHistoryToggle?.addEventListener('click', () => {
+            if (!chatHistoryPanel) return;
+            chatHistoryPanel.hidden = !chatHistoryPanel.hidden;
+            chatHistoryToggle.setAttribute('aria-expanded', String(!chatHistoryPanel.hidden));
+            if (!chatHistoryPanel.hidden) {
+                positionChatHistory();
+                renderChatHistory();
+                chatHistoryList?.querySelector('.ai-chat-history-open')?.focus();
+            }
+        });
+        chatHistoryClear?.addEventListener('click', () => {
+            if (chatHistory.length) requestChatConfirmation('clear');
+        });
+        chatConfirmCancel?.addEventListener('click', () => {
+            pendingChatAction = null;
+            pendingDeleteChatId = '';
+            chatConfirmModal?.close();
+        });
+        chatConfirmAccept?.addEventListener('click', () => {
+            const action = pendingChatAction;
+            confirmationReturnFocus = null;
+            chatConfirmModal?.close();
+            applyPendingChatAction();
+            if (action === 'new') chatInput.focus();
+            else chatHistoryToggle?.focus();
+        });
+        chatConfirmModal?.addEventListener('cancel', () => {
+            pendingChatAction = null;
+            pendingDeleteChatId = '';
+        });
+        chatConfirmModal?.addEventListener('close', () => {
+            if (confirmationReturnFocus?.isConnected) confirmationReturnFocus.focus();
+            confirmationReturnFocus = null;
+        });
+        window.addEventListener('storage', event => {
+            if (event.key !== 'portfolio-assistant-chat-history-v1') return;
+            chatHistory = readChatHistory();
+            renderChatHistory();
+        });
+        window.addEventListener('resize', () => {
+            if (chatHistoryPanel && !chatHistoryPanel.hidden) positionChatHistory();
+        });
         document.addEventListener('keydown', event => {
             if (event.key === 'Tab' && handoffWrap && !handoffWrap.hidden) {
                 const dialog = handoffWrap.querySelector('[role="dialog"]');
@@ -1610,6 +2007,7 @@
                 closeHandoffModal();
                 return;
             }
+            if (event.key === 'Escape' && chatConfirmModal?.open) return;
             if (event.key === 'Escape' && !chatPanel.hidden) closeChat();
         });
         if (handoffClose) handoffClose.addEventListener('click', closeHandoffModal);
