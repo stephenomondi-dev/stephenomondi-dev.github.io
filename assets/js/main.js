@@ -9,6 +9,20 @@
     const desktopNavigation = window.matchMedia('(min-width: 761px)');
     const portfolioWorkerUrl = document.querySelector('meta[name="portfolio-chat-endpoint"]')?.content.trim()
         || 'https://stephen-portfolio-assistant.stephen-omondi.workers.dev';
+    const activityOptOutKey = 'portfolio-activity-opt-out-v1';
+    let activityOptedOut = false;
+    try { activityOptedOut = localStorage.getItem(activityOptOutKey) === 'true'; } catch { /* Keep the choice in memory for this page. */ }
+    const activityPreferenceUrl = new URL(window.location.href);
+    const activityPreference = activityPreferenceUrl.searchParams.get('portfolio_activity');
+    if (activityPreference === 'off' || activityPreference === 'on') {
+        activityOptedOut = activityPreference === 'off';
+        try {
+            if (activityOptedOut) localStorage.setItem(activityOptOutKey, 'true');
+            else localStorage.removeItem(activityOptOutKey);
+        } catch { /* This page still honors the preference for this visit. */ }
+        activityPreferenceUrl.searchParams.delete('portfolio_activity');
+        history.replaceState(history.state, '', `${activityPreferenceUrl.pathname}${activityPreferenceUrl.search}${activityPreferenceUrl.hash}`);
+    }
     let keyboardNavigation = false;
 
     if (year) year.textContent = String(new Date().getFullYear());
@@ -27,7 +41,7 @@
     }
 
     function trackPortfolioActivity(eventType) {
-        if (!portfolioWorkerUrl || !['page_view', 'assistant_open', 'assistant_used'].includes(eventType)) return;
+        if (activityOptedOut || navigator.doNotTrack === '1' || !portfolioWorkerUrl || !['page_view', 'assistant_open', 'assistant_used'].includes(eventType)) return;
         const page = window.location.pathname || '/';
         const storageKey = `portfolio-activity:${eventType}`;
         try {

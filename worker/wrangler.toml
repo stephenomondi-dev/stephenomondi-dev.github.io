@@ -6,3 +6,5 @@ compatibility_date = "2026-12-10"
 # Exact site origins only. Do not include a path or trailing slash.
 ALLOWED_ORIGINS = "https://stephenomondi-dev.github.io"
 COMMAND_CENTER_WEBHOOK_URL = "https://fqcyijyfkqbdryholakm.supabase.co/functions/v1/command-center/webhook-lead"
+# Optional Cloudflare Worker secret: ACTIVITY_EXCLUDED_IPS (comma-separated public IPs).
+# Matching /activity requests are ignored before storage and email notification.

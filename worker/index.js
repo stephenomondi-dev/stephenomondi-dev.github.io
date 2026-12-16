@@ -270,6 +270,8 @@ async function relayPortfolioActivity(request, env, origin, allowed) {
         return jsonResponse({ success: false, error: 'Site activity is not configured.' }, 503, origin, allowed);
     }
     const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+    const excludedIps = String(env.ACTIVITY_EXCLUDED_IPS || '').split(',').map(value => value.trim().toLowerCase()).filter(Boolean);
+    if (ip !== 'unknown' && excludedIps.includes(ip.toLowerCase())) return jsonResponse({ success: true, ignored: true }, 200, origin, allowed);
     if (!allowRate(`activity:${ip}`, Date.now())) return jsonResponse({ success: false, error: 'Activity limit reached.' }, 429, origin, allowed);
     let body;
     try { body = await request.json(); } catch { body = null; }
@@ -284,10 +286,14 @@ async function relayPortfolioActivity(request, env, origin, allowed) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 12000);
     try {
+        const cf = request.cf || {};
+        const countryCode = typeof cf.country === 'string' && /^[A-Z]{2}$/.test(cf.country) ? cf.country : null;
+        const region = cleanText(typeof cf.region === 'string' ? cf.region : '', 100) || null;
+        const city = cleanText(typeof cf.city === 'string' ? cf.city : '', 100) || null;
         const response = await fetch(env.COMMAND_CENTER_WEBHOOK_URL, {
             method: 'POST',
             headers: { 'Authorization': `Bearer ${env.COMMAND_CENTER_WEBHOOK_SECRET}`, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ type: 'portfolio_activity', event_type: eventType, page }),
+            body: JSON.stringify({ type: 'portfolio_activity', event_type: eventType, page, country_code: countryCode, region, city, visitor_ip: ip }),
             signal: controller.signal
         });
         if (!response.ok) {
