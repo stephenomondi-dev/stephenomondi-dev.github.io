@@ -685,3 +685,67 @@ main .service-grid article > span { color: #A5B4FC; }
     .page .body { grid-template-columns: minmax(0, 1fr); }
     .page .main { width: 100%; }
 }
+
+/* Keep the expanded Networks case study readable on the dark portfolio theme. */
+main .case-study-detail {
+    border-color: var(--border);
+    background: #100E1C;
+    color: #F5F3FF;
+}
+main .case-study-detail summary {
+    color: #F5F3FF;
+}
+main .case-study-detail summary:focus-visible {
+    outline-color: #A5B4FC;
+}
+main .case-study-detail .case-study-toggle {
+    border: 1px solid rgba(196, 181, 253, .2);
+    background: #25213C;
+    color: #F5F3FF;
+}
+main .case-study-intro > p:last-child {
+    color: #F5F3FF;
+}
+main .case-study-steps section {
+    border-color: rgba(196, 181, 253, .16);
+    background: #18152B;
+}
+main .case-study-steps section > p:last-child {
+    color: #C4C0D8;
+}
+main .case-study-disclaimer {
+    color: #B4B0CC;
+}
+main .case-study-detail .case-study-cta,
+main .case-study-detail .case-study-cta:visited {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    min-height: 48px;
+    padding: 12px 18px;
+    border: 1px solid var(--green);
+    background: var(--green);
+    color: var(--on-accent);
+    font-weight: 750;
+    font-size: 14px;
+    line-height: 1.35;
+    text-decoration: none;
+    opacity: 1;
+    text-shadow: none;
+    -webkit-text-fill-color: #0B0A14;
+    color: #0B0A14 !important;
+}
+main .case-study-detail .case-study-cta:hover,
+main .case-study-detail .case-study-cta:focus-visible {
+    border-color: #C4B5FD;
+    background: #C4B5FD;
+    color: #0B0A14 !important;
+    -webkit-text-fill-color: #0B0A14;
+}
+main .case-study-detail .case-study-cta span {
+    color: inherit;
+}
+@media (max-width: 640px) {
+    main .case-study-detail .case-study-cta { width: 100%; }
+}
