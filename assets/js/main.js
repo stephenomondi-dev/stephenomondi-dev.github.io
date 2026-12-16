@@ -10,6 +10,8 @@
     const portfolioWorkerUrl = document.querySelector('meta[name="portfolio-chat-endpoint"]')?.content.trim()
         || 'https://stephen-portfolio-assistant.stephen-omondi.workers.dev';
     const activityOptOutKey = 'portfolio-activity-opt-out-v1';
+    const activitySessionKey = 'portfolio-activity-session-v1';
+    const activitySessionLength = 30 * 60 * 1000;
     let activityOptedOut = false;
     try { activityOptedOut = localStorage.getItem(activityOptOutKey) === 'true'; } catch { /* Keep the choice in memory for this page. */ }
     const activityPreferenceUrl = new URL(window.location.href);
@@ -41,13 +43,23 @@
     }
 
     function trackPortfolioActivity(eventType) {
-        if (activityOptedOut || navigator.doNotTrack === '1' || !portfolioWorkerUrl || !['page_view', 'assistant_open', 'assistant_used'].includes(eventType)) return;
+        // One entry-page event per 30-minute inactive window across this site's
+        // pages and tabs. Do not create separate email-triggering events for AI use.
+        if (eventType !== 'page_view' || activityOptedOut || navigator.doNotTrack === '1' || !portfolioWorkerUrl) return;
         const page = window.location.pathname || '/';
-        const storageKey = `portfolio-activity:${eventType}`;
         try {
-            if (sessionStorage.getItem(storageKey) === 'sent') return;
-            sessionStorage.setItem(storageKey, 'sent');
-        } catch { /* The event still sends if session storage is unavailable. */ }
+            const now = Date.now();
+            const lastSeen = Number(localStorage.getItem(activitySessionKey));
+            if (Number.isFinite(lastSeen) && lastSeen > 0 && now - lastSeen < activitySessionLength) {
+                localStorage.setItem(activitySessionKey, String(now));
+                return;
+            }
+            localStorage.setItem(activitySessionKey, String(now));
+        } catch {
+            // If browser storage is unavailable, skip tracking rather than risk
+            // sending repeated activity emails as the visitor moves between pages.
+            return;
+        }
         fetch(new URL('/activity', portfolioWorkerUrl), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -56,7 +68,9 @@
         }).then(response => {
             if (!response.ok) throw new Error('Activity relay did not complete.');
         }).catch(() => {
-            try { sessionStorage.removeItem(storageKey); } catch { /* Optional retry marker. */ }
+            // Keep the session marker even on a network failure to avoid duplicate
+            // alerts from page-to-page navigation. A later session can retry.
+            console.warn('Portfolio activity could not be recorded for this session.');
         });
     }
 
@@ -1344,7 +1358,6 @@
         function openChat() {
             chatPanel.hidden = false;
             chatLauncher.setAttribute('aria-expanded', 'true');
-            trackPortfolioActivity('assistant_open');
             if (!conversation.length) {
                 const welcome = 'Hi, I’m Stephen’s portfolio assistant. I can help you explore services, projects, and pricing, or shape an idea into a useful brief. No twenty question quiz, promise. If you like, tell me what I should call you as we chat. What are you working on? ✨';
                 conversation.push({ role: 'assistant', content: welcome });
@@ -1433,7 +1446,6 @@
                 return;
             }
 
-            trackPortfolioActivity('assistant_used');
             handoffOffer.hidden = true;
             conversation.push({ role: 'user', content: message });
             captureClientEmail(message);
